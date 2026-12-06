@@ -34,17 +34,29 @@ BUILD_DIR = build
 ######################################
 # source
 ######################################
-# LR4: FreeRTOS-Kernel V11.1.0 (git submodule), port GCC/ARM_CM4F, heap_4.
+# LR4: FreeRTOS-Kernel V11.1.0 (git submodule), port GCC/ARM_CM4F.
+# LR5: no heap (all static), no software timers; QP/C 8.1.6 on top of it.
 RTOS_DIR = Middlewares/FreeRTOS
+QPC      = Middlewares/qpc
+# QP/C sources for the FreeRTOS port: src/qf/qf_actq.c is
+# left out (FreeRTOS queues are the AO queues), and so are the built-in kernels.
+QP_SRCS := qep_hsm.c qep_msm.c qf_act.c qf_defer.c qf_dyn.c \
+           qf_mem.c qf_ps.c qf_qact.c qf_qeq.c qf_qmact.c qf_time.c
 # C sources
 C_SOURCES =  \
 Core/Src/main.c \
 Core/Src/stm32f4xx_hal_timebase_tim.c \
-App/Src/app.c \
-App/Src/app_rtos.c \
-App/Src/rtos_metrics.c \
-App/Src/selftest.c \
+App/Src/boot.c \
+App/Src/button.c \
+App/Src/bus.c \
+App/Src/sensor.c \
+App/Src/controller.c \
+App/Src/monitor.c \
 App/Src/console.c \
+App/Src/logger.c \
+App/Src/camera.c \
+App/Src/diag_cmds.c \
+App/Src/selftest.c \
 App/Src/stream.c \
 App/Src/damper.c \
 App/Src/vision.c \
@@ -89,14 +101,13 @@ Platform/Src/platform_camera.c \
 Platform/Src/platform_board.c \
 Platform/Src/platform_rtos.c \
 Platform/Src/platform_trace.c \
+Platform/Src/bsp.c \
 $(RTOS_DIR)/tasks.c \
 $(RTOS_DIR)/queue.c \
 $(RTOS_DIR)/list.c \
-$(RTOS_DIR)/timers.c \
-$(RTOS_DIR)/event_groups.c \
-$(RTOS_DIR)/stream_buffer.c \
 $(RTOS_DIR)/portable/GCC/ARM_CM4F/port.c \
-$(RTOS_DIR)/portable/MemMang/heap_4.c
+$(addprefix $(QPC)/src/qf/,$(QP_SRCS)) \
+$(QPC)/ports/freertos/qf_port.c
 
 # ASM sources
 ASM_SOURCES =  \
@@ -166,7 +177,9 @@ C_INCLUDES =  \
 -IDevices/Inc \
 -IApp/Inc \
 -I$(RTOS_DIR)/include \
--I$(RTOS_DIR)/portable/GCC/ARM_CM4F
+-I$(RTOS_DIR)/portable/GCC/ARM_CM4F \
+-I$(QPC)/include \
+-I$(QPC)/ports/freertos
 
 
 # compile gcc flags
@@ -176,13 +189,11 @@ CFLAGS += $(MCU) $(C_DEFS) $(C_INCLUDES) $(OPT) -Wall -Wextra -fdata-sections -f
 
 CFLAGS += -fstack-usage -Wstack-usage=512
 
-# LR4: printf goes through __wrap_printf (platform_board.c, console lock), so
-# gcc must not turn printf("...") into puts().  EXTRA_CFLAGS selects the OS
-# scenarios, e.g. make build EXTRA_CFLAGS="-DconfigTICK_RATE_HZ=100".
-# LR4 measurement layer (rtos_metrics.c, platform_trace.c): run-time stats,
-# tick hook and context-switch trace in FreeRTOSConfig.h.
-CFLAGS += -DLAB4_METRICS=1
-
+# printf goes through __wrap_printf (LR5: bsp.c, a TEXT event to AO Console),
+# so gcc must not turn printf("...") into puts().  EXTRA_CFLAGS selects the
+# scenario variants (docs/qp-design.md), e.g.
+#   make build EXTRA_CFLAGS="-DBSP_TICKS_PER_SEC=200"
+#   make build EXTRA_CFLAGS="-DLAB5_BUS_MUTEX=1"
 CFLAGS += -fno-builtin-printf $(EXTRA_CFLAGS)
 
 ifeq ($(DEBUG), 1)
@@ -267,7 +278,9 @@ clean:
 #     camera port are reached through Devices.
 ARCH_HAL_INC  := \#include *[<"](stm32f4xx|main\.h)
 ARCH_HAL_CALL := \b(__)?HAL_[A-Za-z_]+ *\(
-ARCH_APP_BUS  := \#include *"platform_(i2c|spi|pwm|sccb|camera)\.h"|\b(Platform_(I2C|SPI|PWM)_|sccb_|cam_|Camera_)[A-Za-z]
+# (LR5: AO Camera's own functions are Camera_*, so only the three platform
+#  camera functions are named here.)
+ARCH_APP_BUS  := \#include *"platform_(i2c|spi|pwm|sccb|camera)\.h"|\b(Platform_(I2C|SPI|PWM)_|sccb_|cam_)[A-Za-z]|\bCamera_(XclkStart|HardReset|SetPwdn)\b
 
 .PHONY: check-arch
 check-arch:

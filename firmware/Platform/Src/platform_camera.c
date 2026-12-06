@@ -256,6 +256,18 @@ int cam_capture_strip(uint32_t line_bytes, uint32_t start_line, uint32_t n_lines
     if (line_bytes > MAX_LINE_BYTES) return -2;
     if (n_lines * line_bytes > STRIP_BYTES) return -3;
 
+    if (cam_sync_frame_start(2000) != 0) return -1;
+    return cam_capture_strip_now(line_bytes, start_line, n_lines);
+}
+
+/* LR5: the same capture without the busy wait for VSYNC.  The caller has just
+ * seen the start of a frame (VSYNC interrupt, AO Camera), so the first HREF of
+ * the frame is still ahead. */
+int cam_capture_strip_now(uint32_t line_bytes, uint32_t start_line, uint32_t n_lines)
+{
+    if (line_bytes > MAX_LINE_BYTES) return -2;
+    if (n_lines * line_bytes > STRIP_BYTES) return -3;
+
     volatile uint32_t *A_IDR = &GPIOA->IDR;
     volatile uint32_t *C_IDR = &GPIOC->IDR;
     uint8_t *p = cam_framebuffer;
@@ -263,9 +275,13 @@ int cam_capture_strip(uint32_t line_bytes, uint32_t start_line, uint32_t n_lines
     uint32_t cnt_min = 0xFFFFFFFFu, cnt_max = 0, shortlines = 0;
     int stall = 0;
 
-    if (cam_sync_frame_start(2000) != 0) return -1;
-
     __disable_irq();
+
+    /* We are here ~16 us after VSYNC fell; the first HREF is ~28 ms later. */
+    if ((*A_IDR & CAM_HREF) != 0) {
+        dropouts = n_lines;                   /* already inside a line: not a frame start */
+        goto done;
+    }
 
     /* --- Skip to the top of the requested strip -------------------------- */
     for (uint32_t i = 0; i < start_line; i++) {

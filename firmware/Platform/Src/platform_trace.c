@@ -2,8 +2,8 @@
  * @file  platform_trace.c
  * @brief LR4 measurement services on the hardware side.  See platform_trace.h.
  *
- * Built only with -DLAB4_METRICS=1 (firmware Makefile), which also turns on
- * run-time stats, the tick hook and traceTASK_SWITCHED_IN in FreeRTOSConfig.h.
+ * LR5: always built; FreeRTOSConfig.h turns on run-time stats and
+ * traceTASK_SWITCHED_IN, and the tick hook (bsp.c) calls Platform_TraceTick().
  */
 #include "platform_trace.h"
 #include "main.h"
@@ -36,7 +36,10 @@ void Platform_RtosStatsTimerInit(void)
 {
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-    s_cyc_last = DWT->CYCCNT;
+    /* LR5: boot runs before the scheduler; without this its ~5 s went to the
+     * first task (Button) in TASKS. */
+    DWT->CYCCNT = 0;
+    s_cyc_last = 0;
 }
 
 /* portGET_RUN_TIME_COUNTER_VALUE().  Called from tasks, the tick interrupt
@@ -118,9 +121,10 @@ uint32_t Platform_TraceRead(platform_trace_t *out, uint32_t max)
     return n;
 }
 
-/* ---- tick hook --------------------------------------------------------------- */
+/* ---- tick ------------------------------------------------------------------------
+ * LR5: called from vApplicationTickHook in bsp.c, after the QP time events. */
 
-void vApplicationTickHook(void)
+void Platform_TraceTick(void)
 {
     GPIOC->BSRR = PIN_TICK;
     (void)Platform_RtosStatsCounter();     /* keeps the 64-bit extension current */

@@ -137,14 +137,14 @@ static void write_enable(void)
     cs_high();
 }
 
-int w25_page_program(uint32_t addr, const uint8_t *data, uint32_t len)
+bool w25_busy(void)
 {
-    if (len == 0 || len > W25_PAGE_SIZE) return -1;
-    /* The chip wraps to the start of the page instead of continuing, so a
-     * crossing write would silently corrupt the beginning of the page. */
-    if ((addr & (W25_PAGE_SIZE - 1u)) + len > W25_PAGE_SIZE) return -2;
-    if (w25_wait_busy(1000) != 0) return -3;
+    return (w25_read_status() & W25_SR1_BUSY) != 0;
+}
 
+/* Write enable + the program command; the chip then works on its own. */
+static int program_issue(uint32_t addr, const uint8_t *data, uint32_t len)
+{
     write_enable();
     if ((w25_read_status() & W25_SR1_WEL) == 0) return -4;   /* WP# tied low? */
 
@@ -152,20 +152,61 @@ int w25_page_program(uint32_t addr, const uint8_t *data, uint32_t len)
     cmd_addr(CMD_PAGE_PROGRAM, addr);
     spi_write(data, len);
     cs_high();
+    return 0;
+}
+
+static int program_check(uint32_t addr, uint32_t len)
+{
+    if (len == 0 || len > W25_PAGE_SIZE) return -1;
+    /* The chip wraps to the start of the page instead of continuing, so a
+     * crossing write would silently corrupt the beginning of the page. */
+    if ((addr & (W25_PAGE_SIZE - 1u)) + len > W25_PAGE_SIZE) return -2;
+    return 0;
+}
+
+int w25_page_program(uint32_t addr, const uint8_t *data, uint32_t len)
+{
+    int rc = program_check(addr, len);
+    if (rc != 0) return rc;
+    if (w25_wait_busy(1000) != 0) return -3;
+
+    rc = program_issue(addr, data, len);
+    if (rc != 0) return rc;
 
     /* Page program is 0.7 ms typical but up to 3 ms. */
     return (w25_wait_busy(50) == 0) ? 0 : -5;
 }
 
-static int erase_generic(uint8_t cmd, uint32_t addr, uint32_t timeout_ms)
+int w25_page_program_start(uint32_t addr, const uint8_t *data, uint32_t len)
 {
-    if (w25_wait_busy(2000) != 0) return -1;
+    int rc = program_check(addr, len);
+    if (rc != 0) return rc;
+    if (w25_busy()) return -3;
+    return program_issue(addr, data, len);
+}
+
+static int erase_issue(uint8_t cmd, uint32_t addr)
+{
     write_enable();
     if ((w25_read_status() & W25_SR1_WEL) == 0) return -2;
     cs_low();
     cmd_addr(cmd, addr);
     cs_high();
+    return 0;
+}
+
+static int erase_generic(uint8_t cmd, uint32_t addr, uint32_t timeout_ms)
+{
+    if (w25_wait_busy(2000) != 0) return -1;
+    int rc = erase_issue(cmd, addr);
+    if (rc != 0) return rc;
     return (w25_wait_busy(timeout_ms) == 0) ? 0 : -3;
+}
+
+int w25_erase_sector_start(uint32_t addr)
+{
+    if (w25_busy()) return -1;
+    return erase_issue(CMD_SECTOR_ERASE, addr & ~(W25_SECTOR_SIZE - 1u));
 }
 
 int w25_erase_sector(uint32_t addr)

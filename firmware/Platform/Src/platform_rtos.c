@@ -1,55 +1,31 @@
 /**
  * @file  platform_rtos.c
- * @brief FreeRTOS glue on the hardware side (LR4): bus locks and kernel
- *        hooks.  See platform_rtos.h.  Measurement services (trace, run-time
- *        counter, service pins) are in platform_trace.c.
+ * @brief Kernel glue on the hardware side: fatal-error output and hooks.
+ *        See platform_rtos.h.  Measurement services (trace, run-time counter,
+ *        service pins) are in platform_trace.c; the QP callbacks in bsp.c.
  */
 #include "platform_rtos.h"
 #include "main.h"
 #include "FreeRTOS.h"
 #include "task.h"
-#include "semphr.h"
 #include <string.h>
-
-extern UART_HandleTypeDef huart2;
-
-static SemaphoreHandle_t s_bus[PLATFORM_BUS_COUNT];
-
-/* ---- locks -------------------------------------------------------------- */
-
-void Platform_RtosInit(void)
-{
-    for (int i = 0; i < PLATFORM_BUS_COUNT; i++) {
-        s_bus[i] = xSemaphoreCreateRecursiveMutex();
-        configASSERT(s_bus[i] != NULL);
-    }
-}
 
 bool Platform_RtosRunning(void)
 {
     return xTaskGetSchedulerState() == taskSCHEDULER_RUNNING;
 }
 
-void Platform_BusLock(platform_bus_t bus)
-{
-    if (Platform_RtosRunning() && s_bus[bus] != NULL) {
-        xSemaphoreTakeRecursive(s_bus[bus], portMAX_DELAY);
-    }
-}
-
-void Platform_BusUnlock(platform_bus_t bus)
-{
-    if (Platform_RtosRunning() && s_bus[bus] != NULL) {
-        xSemaphoreGiveRecursive(s_bus[bus]);
-    }
-}
-
+/* Byte by byte on the registers: works with interrupts off and whatever the
+ * interrupt-driven transmitter of Console was doing. */
 void Platform_ConsoleWriteRaw(const char *s)
 {
-    HAL_UART_Transmit(&huart2, (uint8_t *)s, (uint16_t)strlen(s), 100);
+    size_t n = strlen(s);
+    for (size_t i = 0; i < n; i++) {
+        uint32_t guard = 100000u;
+        while ((USART2->SR & USART_SR_TXE) == 0u && --guard != 0u) { }
+        USART2->DR = (uint8_t)s[i];
+    }
 }
-
-/* ---- kernel hooks --------------------------------------------------------- */
 
 void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
 {
@@ -58,13 +34,6 @@ void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
     Platform_ConsoleWriteRaw("\r\nFATAL stack overflow in ");
     Platform_ConsoleWriteRaw(name);
     Platform_ConsoleWriteRaw("\r\n");
-    for (;;) { }
-}
-
-void vApplicationMallocFailedHook(void)
-{
-    taskDISABLE_INTERRUPTS();
-    Platform_ConsoleWriteRaw("\r\nFATAL FreeRTOS heap exhausted (pvPortMalloc returned NULL)\r\n");
     for (;;) { }
 }
 

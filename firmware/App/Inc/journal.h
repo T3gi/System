@@ -41,6 +41,20 @@ bool Journal_Init(void);
  *  @return false on a flash error or if Journal_Init failed. */
 bool Journal_Append(uint8_t state, uint8_t source, int16_t temp_c100, uint32_t t_ms);
 
+/* ---- LR5: the same append in steps, for AO Logger --------------------------
+ * Journal_Prepare finds the slot and packs the record; the caller erases the
+ * sector if need_erase, programs rec at addr (w25_*_start + polling) and then
+ * calls Journal_Commit.  Journal_Append does all of it with waiting. */
+typedef struct {
+    uint32_t addr;                       /* slot address; sector start if need_erase */
+    bool     need_erase;
+    uint8_t  rec[JOURNAL_RECORD_SIZE];
+} journal_op_t;
+
+bool Journal_Prepare(uint8_t state, uint8_t source, int16_t temp_c100, uint32_t t_ms,
+                     journal_op_t *op);
+void Journal_Commit(void);
+
 /** Print the newest n records, oldest first, one "LOG ..." line each. */
 void Journal_PrintLast(unsigned n);
 

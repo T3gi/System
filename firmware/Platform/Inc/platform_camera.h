@@ -54,6 +54,10 @@ int cam_snapshot(uint32_t in_w, uint32_t *out_short);
 /** Capture n_lines lines from start_line into cam_framebuffer.  Bytes or <0. */
 int cam_capture_strip(uint32_t line_bytes, uint32_t start_line, uint32_t n_lines);
 
+/** LR5: as cam_capture_strip, but without waiting for VSYNC - the caller has
+ *  just seen the start of a frame (VSYNC interrupt). */
+int cam_capture_strip_now(uint32_t line_bytes, uint32_t start_line, uint32_t n_lines);
+
 /** Measure and print the real HREF/PCLK geometry of one frame. */
 void cam_probe(void);
 

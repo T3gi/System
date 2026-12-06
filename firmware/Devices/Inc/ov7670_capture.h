@@ -40,6 +40,8 @@ int  OV7670_WriteReg(uint8_t reg, uint8_t val);
 int  OV7670_SyncFrame(uint32_t timeout_ms);
 /** Capture n lines from start into OV7670_Buffer().  Bytes or <0. */
 int  OV7670_CaptureStrip(uint32_t line_bytes, uint32_t start, uint32_t n);
+/** LR5: the same right after a VSYNC event, without the busy wait for it. */
+int  OV7670_CaptureStripNow(uint32_t line_bytes, uint32_t start, uint32_t n);
 /** One frame, 2x2 averaged into SNAP_W x SNAP_H.  Bytes or <0. */
 int  OV7670_Snapshot(uint32_t in_w, uint32_t *short_lines);
 /** Measure and print the real HREF/PCLK geometry of one frame. */

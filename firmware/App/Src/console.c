@@ -1,45 +1,231 @@
 /**
  * @file  console.c
- * @brief UART command interpreter, moved from main.c.  See console.h.
+ * @brief AO Console: the only user of USART2.  printf() of other AOs comes
+ *        here as TEXT events, a frame strip as STRIP (sent one base64 line
+ *        per step).  Command lines come as CMD and go to the AO that owns
+ *        the resource.  TX is interrupt driven (TX_DONE).
  */
-#include "console.h"
+#include "app.h"
+#include "bsp.h"
+#include "metrics.h"
 #include "stream.h"
 #include "ov7670.h"
-#include "ov7670_capture.h"
-#include "w25q64.h"
-#include "platform_time.h"
-#include "platform_board.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-/* Set once FINIT has confirmed a real JEDEC ID. */
-static int s_flash_ok = 0;
-static uint32_t s_cmd_count = 0;
+Q_DEFINE_THIS_MODULE("console")
 
-uint32_t Console_CommandCount(void) { return s_cmd_count; }
+#define DEFER_LEN   CONSOLE_DEFER_LEN   /* > TEXT pool: a deferred event is never lost */
+#define TX_BUF_LEN  160U
+#define POST_MARGIN 3U          /* room kept for TX_DONE, STRIP_NEXT and recall */
 
-/* LR4: commands added by the FreeRTOS build (app_rtos.c).  The LR3 commands
- * below are unchanged; these weak defaults keep the super-loop build and the
- * host tests as they were. */
-__attribute__((weak)) void Console_ExtraHelp(void) { }
-__attribute__((weak)) bool Console_ExtraCommand(int argc, char **argv)
+typedef enum { STRIP_HEADER, STRIP_BODY, STRIP_END, STRIP_DONE } StripPhase;
+
+typedef struct {
+    QActive  super;
+
+    QEQueue  deferQ;
+    QEvtPtr  deferSto[DEFER_LEN];
+
+    char     tx[TX_BUF_LEN];    /* handed to the driver until TX_DONE */
+
+    /* the strip being sent (copied from STRIP; the buffer stays with its owner) */
+    bool       strip_active;
+    StripPhase phase;
+    uint32_t   off;
+    StripEvt   strip;
+
+    int8_t   mode;              /* camera mode for PING, from CONSOLE_INFO */
+    int8_t   flash_ok;          /* FINIT result for PING, from CONSOLE_INFO */
+    bool     reset_pending;
+} Console;
+
+static Console l_console;
+QActive * const AO_Console = &l_console.super;
+
+static QState Console_initial(Console * const me, void const * const par);
+static QState Console_active(Console * const me, QEvt const * const e);
+static QState Console_idle(Console * const me, QEvt const * const e);
+static QState Console_sending(Console * const me, QEvt const * const e);
+
+void Console_ctor(void)
 {
-    (void)argc;
-    (void)argv;
-    return false;
+    Console * const me = &l_console;
+    QActive_ctor(&me->super, Q_STATE_CAST(&Console_initial));
+    QEQueue_init(&me->deferQ, me->deferSto, Q_DIM(me->deferSto));
+    me->strip_active = false;
+    me->mode = (int8_t)ov7670_current_mode();
+    me->flash_ok = 0;           /* 0 until FINIT */
+    me->reset_pending = false;
+    g_meas.defer_min_free = (uint16_t)DEFER_LEN;
 }
 
-static void send_strip_named(const char *marker, int size, uint32_t width,
-                             uint32_t start_line, uint32_t lines)
+/* ---- helpers -------------------------------------------------------------- */
+
+static void send_text(Console * const me, TextEvt const * const t)
 {
-    ov7670_capture_stats_t st = OV7670_LastCapture();
-    Stream_SendB64(marker, OV7670_Buffer(), size, width, start_line, lines, &st);
+    uint16_t n = t->len;
+    if (n > TX_BUF_LEN) {
+        n = TX_BUF_LEN;
+    }
+    memcpy(me->tx, t->text, n);
+    BSP_ConsoleTx(me->tx, n);
 }
 
-static void send_strip(int size, uint32_t width, uint32_t start_line, uint32_t lines)
+/* Prepare the next line of the strip in me->tx.  Returns its length, or 0 when
+ * the strip is finished (then STRIP_SENT has been posted). */
+static uint16_t strip_next_line(Console * const me)
 {
-    send_strip_named("STRIP", size, width, start_line, lines);
+    StripEvt const * const s = &me->strip;
+    int n = 0;
+
+    switch (me->phase) {
+    case STRIP_HEADER:
+        n = snprintf(me->tx, sizeof(me->tx),
+                     "---%s-BEGIN w=%lu start=%lu lines=%lu bytes=%d crc=%08lX "
+                     "got=%lu drop=%lu linemin=%lu linemax=%lu short=%lu---\r\n",
+                     s->marker, (unsigned long)s->width, (unsigned long)s->start_line,
+                     (unsigned long)s->lines, (int)s->size, (unsigned long)s->crc,
+                     (unsigned long)s->got, (unsigned long)s->drop,
+                     (unsigned long)s->line_min, (unsigned long)s->line_max,
+                     (unsigned long)s->short_lines);
+        me->phase = (s->size > 0u) ? STRIP_BODY : STRIP_END;
+        break;
+    case STRIP_BODY: {
+        uint32_t chunk = s->size - me->off;
+        if (chunk > STREAM_B64_LINE_BYTES) {
+            chunk = STREAM_B64_LINE_BYTES;
+        }
+        uint32_t col = Stream_B64Encode(s->buf + me->off, chunk, me->tx);
+        me->tx[col++] = '\r';
+        me->tx[col++] = '\n';
+        n = (int)col;
+        me->off += chunk;
+        if (me->off >= s->size) {
+            me->phase = STRIP_END;
+        }
+        break;
+    }
+    case STRIP_END:
+        n = snprintf(me->tx, sizeof(me->tx), "---%s-END---\r\n", s->marker);
+        me->phase = STRIP_DONE;
+        break;
+    case STRIP_DONE:
+    default: {
+        me->strip_active = false;
+        DoneEvt * const d = Q_NEW(DoneEvt, STRIP_SENT_SIG);
+        d->ok = true;
+        QACTIVE_POST(s->replyTo, &d->super, &me->super);
+        return 0U;
+    }
+    }
+    if (n < 0) {
+        n = 0;
+    } else if (n > (int)sizeof(me->tx)) {
+        n = (int)sizeof(me->tx);
+    }
+    return (uint16_t)n;
+}
+
+/* What to do when the transmitter is free: a deferred event first (TEXT lines
+ * from other AOs go between base64 lines), otherwise the next strip line. */
+static void console_next(Console * const me)
+{
+    if (QActive_recall(&me->super, &me->deferQ)) {
+        return;
+    }
+    if (me->strip_active) {
+        static QEvt const nextEvt = QEVT_INITIALIZER(STRIP_NEXT_SIG);
+        QACTIVE_POST(&me->super, &nextEvt, &me->super);
+    } else if (me->reset_pending) {
+        BSP_SystemReset();          /* "RESET" and "OK" are out */
+    }
+}
+
+static void defer(Console * const me, QEvt const * const e)
+{
+    if (!QActive_defer(&me->super, &me->deferQ, e)) {
+        g_meas.defer_lost++;
+    }
+    g_meas.defer_min_free = me->deferQ.nMin;   /* QEQueue keeps the running minimum */
+}
+
+/* ---- commands ---------------------------------------------------------------- */
+
+static void cmd_modes(void)
+{
+    for (unsigned i = 0; i < ov7670_mode_count(); i++) {
+        const ov7670_mode_t *m = ov7670_mode_info((int)i);
+        printf("MODEDEF %u %s %ux%u\r\n", i, m->name, m->width, m->height);
+    }
+}
+
+static bool is_camera_verb(const char *v)
+{
+    return !strcmp(v, "MODE") || !strcmp(v, "STRIP") || !strcmp(v, "FRAME")
+        || !strcmp(v, "SNAP") || Diag_IsCamera(v);
+}
+
+static bool is_flash_verb(const char *v)
+{
+    return Diag_IsFlash(v) || !strcmp(v, "FLASHREAD");
+}
+
+/* Forward the command event to the owner of its resource. */
+static void forward(Console * const me, QActive * const owner, QEvt const * const e)
+{
+    (void)me;                             /* sender: used by QS only */
+    if (!QACTIVE_POST_X(owner, e, 2U, &me->super)) {
+        printf("ERR busy\r\n");
+        printf("OK\r\n");
+    }
+}
+
+static void handle_command(Console * const me, QEvt const * const e)
+{
+    LineEvt const * const l = Q_EVT_CAST(LineEvt);
+
+    if (l->too_long) {
+        printf("ERR line too long\r\n");
+        return;
+    }
+    g_meas.cmds++;
+    /* Echo what we actually parsed (a mangled command is then obvious). */
+    printf("CMD [%.*s]\r\n", (int)l->len, l->text);
+
+    static CmdArgs a;            /* Console's own scratch */
+    Cmd_Parse(&a, l->text, l->len);
+    if (a.argc == 0) {
+        return;
+    }
+    const char *v = a.argv[0];
+
+    if (!strcmp(v, "PING")) {
+        const ov7670_mode_t *m = ov7670_mode_info(me->mode);
+        printf("PONG build=%s %s mode=%d %s flash=%d rx=%lu ore=%lu cmds=%lu\r\n",
+               __DATE__, __TIME__, me->mode, (m != NULL) ? m->name : "?", me->flash_ok,
+               (unsigned long)BSP_RxBytes(), (unsigned long)BSP_RxOverruns(),
+               (unsigned long)g_meas.cmds);
+        printf("OK\r\n");
+    } else if (!strcmp(v, "HELP") || !strcmp(v, "?")) {
+        Console_Help();
+        printf("OK\r\n");
+    } else if (!strcmp(v, "MODES")) {
+        cmd_modes();
+        printf("OK\r\n");
+    } else if (!strcmp(v, "RESET")) {
+        printf("RESET\r\nOK\r\n");
+        me->reset_pending = true;
+    } else if (is_camera_verb(v)) {
+        forward(me, AO_Camera, e);
+    } else if (Diag_IsSccb(v) || !strcmp(v, "BUSFAIL")) {
+        forward(me, AO_Bus, e);
+    } else if (is_flash_verb(v)) {
+        forward(me, AO_Logger, e);
+    } else {
+        printf("ERR unknown '%s'\r\n", v);
+        printf("OK\r\n");
+    }
 }
 
 void Console_Help(void)
@@ -71,345 +257,86 @@ void Console_Help(void)
     printf("  FDUMP [addr] [len]         hex dump\r\n");
     printf("  FLASHREAD <addr> <len>     stream a range base64+CRC\r\n");
     printf("  RESET                      reboot the MCU\r\n");
-    Console_ExtraHelp();
 }
 
-static void cmd_modes(void)
+/* ---- state machine ---------------------------------------------------------------- */
+
+static QState Console_initial(Console * const me, void const * const par)
 {
-    for (unsigned i = 0; i < ov7670_mode_count(); i++) {
-        const ov7670_mode_t *m = ov7670_mode_info((int)i);
-        printf("MODEDEF %u %s %ux%u\r\n", i, m->name, m->width, m->height);
-    }
+    Q_UNUSED_PAR(par);
+    return Q_TRAN(&Console_idle);
 }
 
-/**
- * @brief Capture a strip and report, for each line, how far away the nearest
- *        identical line is.  A distance of 1 means the sensor is doubling
- *        lines; 0 differences across the whole strip means a frozen/blank
- *        image.  This turns "why is the bottom half a copy of the top" into a
- *        measurement instead of a guess.
- */
-static void cmd_dup(uint32_t line_bytes)
+/* active: commands are handled at once in both substates; they only post
+ * events, the UART is touched in idle/sending. */
+static QState Console_active(Console * const me, QEvt const * const e)
 {
-    int got = OV7670_CaptureStrip(line_bytes, 0, STRIP_LINES);
-    if (got <= 0) { printf("ERR dup capture %d\r\n", got); return; }
-    uint8_t *buf = OV7670_Buffer();
-    uint32_t lines = (uint32_t)got / line_bytes;
-    for (uint32_t i = 1; i < lines && i < 8; i++) {
-        uint32_t d = OV7670_LineDiff(buf, buf + i * line_bytes, line_bytes);
-        printf("DUP line0 vs line%lu diff=%lu/%lu\r\n",
-               (unsigned long)i, (unsigned long)d, (unsigned long)line_bytes);
-    }
-}
-
-void Console_CaptureFrame(void)
-{
-    const ov7670_mode_t *m = ov7670_mode_info(ov7670_current_mode());
-    uint32_t lb = (uint32_t)m->width * 2u;
-    printf("BUTTON capture mode=%s %ux%u\r\n", m->name, m->width, m->height);
-    for (uint32_t y = 0; y < m->height; y += STRIP_LINES) {
-        uint32_t n = m->height - y;
-        if (n > STRIP_LINES) n = STRIP_LINES;
-        int got = OV7670_CaptureStrip(lb, y, n);
-        if (got < 0) { printf("ERR strip %d\r\n", got); break; }
-        send_strip(got, m->width, y, n);
-    }
-    printf("OK\r\n");
-}
-
-void Console_Poll(void)
-{
-    static char     buf[96];
-    static unsigned len = 0;
-
-    int c = Platform_Console_GetChar();
-    if (c < 0) return;
-
-    if (c == '\r' || c == '\n') {
-        if (len > 0) {
-            buf[len] = '\0';
-            len = 0;
-            s_cmd_count++;
-            /* Echo what we actually parsed: makes a mangled command
-             * obvious instead of looking like a lost reply. */
-            printf("CMD [%s]\r\n", buf);
-            Console_Handle(buf);
+    switch (e->sig) {
+    case CMD_SIG:
+        handle_command(me, e);
+        return Q_HANDLED();
+    case CONSOLE_INFO_SIG: {
+        ConsoleInfoEvt const * const ci = Q_EVT_CAST(ConsoleInfoEvt);
+        if (ci->mode >= 0) {
+            me->mode = ci->mode;
         }
-    } else if (len < sizeof(buf) - 1) {
-        buf[len++] = (char)c;
-    } else {
-        len = 0;
-        printf("ERR line too long\r\n");
+        if (ci->flash_ok >= 0) {
+            me->flash_ok = ci->flash_ok;
+        }
+        return Q_HANDLED();
+    }
+    default:
+        return Q_SUPER(&QHsm_top);
     }
 }
 
-void Console_Handle(char *cmd)
+/* idle: the transmitter is free */
+static QState Console_idle(Console * const me, QEvt const * const e)
 {
-    /* Tokenise in place. */
-    char *argv[6] = {0};
-    int   argc = 0;
-    char *s = cmd;
-    while (*s && argc < 6) {
-        while (*s == ' ' || *s == '\t') s++;
-        if (!*s) break;
-        argv[argc++] = s;
-        while (*s && *s != ' ' && *s != '\t') s++;
-        if (*s) *s++ = '\0';
+    switch (e->sig) {
+    case Q_ENTRY_SIG:
+        console_next(me);
+        return Q_HANDLED();
+    case TEXT_SIG:
+        send_text(me, Q_EVT_CAST(TextEvt));
+        return Q_TRAN(&Console_sending);
+    case STRIP_SIG:
+        me->strip = *Q_EVT_CAST(StripEvt);   /* copy: the event is gone after this step */
+        Q_ASSERT_ID(200, me->strip.replyTo != NULL);
+        me->strip_active = true;
+        me->phase = STRIP_HEADER;
+        me->off = 0U;
+        BSP_ConsoleTx(me->tx, strip_next_line(me));
+        return Q_TRAN(&Console_sending);
+    case STRIP_NEXT_SIG: {
+        if (!me->strip_active) {
+            return Q_HANDLED();               /* stale: nothing to do */
+        }
+        uint16_t n = strip_next_line(me);
+        if (n == 0U) {                        /* strip finished */
+            console_next(me);
+            return Q_HANDLED();
+        }
+        BSP_ConsoleTx(me->tx, n);
+        return Q_TRAN(&Console_sending);
     }
-    if (argc == 0) return;
-
-    /* Upper-case the verb so both "probe" and "PROBE" work. */
-    for (char *c = argv[0]; *c; c++)
-        if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 32);
-
-    if (!strcmp(argv[0], "PING")) {
-        printf("PONG build=%s %s mode=%d %s flash=%d rx=%lu ore=%lu cmds=%lu\r\n",
-               __DATE__, __TIME__, ov7670_current_mode(),
-               ov7670_mode_info(ov7670_current_mode())->name, s_flash_ok,
-               (unsigned long)Platform_Console_RxBytes(),
-               (unsigned long)Platform_Console_RxOverruns(),
-               (unsigned long)s_cmd_count);
-    } else if (!strcmp(argv[0], "HELP") || !strcmp(argv[0], "?")) {
-        Console_Help();
-    } else if (!strcmp(argv[0], "MODES")) {
-        cmd_modes();
-    } else if (!strcmp(argv[0], "ID")) {
-        int h = OV7670_ReadReg(0x0A), l = OV7670_ReadReg(0x0B);
-        printf("ID PID=0x%02X VER=0x%02X\r\n", h & 0xFF, l & 0xFF);
-    } else if (!strcmp(argv[0], "MODE")) {
-        if (argc < 2) { printf("ERR usage MODE <n>\r\n"); return; }
-        int n = (int)strtol(argv[1], NULL, 0);
-        if (n < 0 || n >= (int)ov7670_mode_count()) { printf("ERR bad mode\r\n"); return; }
-        ov7670_configure(n);
-        Platform_DelayMs(1200);             /* let AEC/AGC/AWB re-converge */
-        for (int i = 0; i < 3; i++) (void)OV7670_SyncFrame(2000);
-    } else if (!strcmp(argv[0], "PROBE")) {
-        OV7670_ProbeGeometry();
-    } else if (!strcmp(argv[0], "FREEZE")) {
-        ov7670_freeze_auto(1);
-    } else if (!strcmp(argv[0], "AUTO")) {
-        ov7670_freeze_auto(0);
-    } else if (!strcmp(argv[0], "RD")) {
-        if (argc < 2) { printf("ERR usage RD <reg>\r\n"); return; }
-        uint8_t r = (uint8_t)strtol(argv[1], NULL, 16);
-        printf("RD 0x%02X = 0x%02X\r\n", r, OV7670_ReadReg(r) & 0xFF);
-    } else if (!strcmp(argv[0], "WR")) {
-        if (argc < 3) { printf("ERR usage WR <reg> <val>\r\n"); return; }
-        uint8_t r = (uint8_t)strtol(argv[1], NULL, 16);
-        uint8_t v = (uint8_t)strtol(argv[2], NULL, 16);
-        OV7670_WriteReg(r, v);
-        Platform_DelayMs(10);
-        printf("WR 0x%02X = 0x%02X (readback 0x%02X)\r\n",
-               r, v, OV7670_ReadReg(r) & 0xFF);
-    } else if (!strcmp(argv[0], "SCCB")) {
-        if (argc >= 2) {
-            int b = (int)strtol(argv[1], NULL, 0);
-            int rc = OV7670_BusSelect(b, argc >= 3 ? (int)strtol(argv[2], NULL, 0) : 3);
-            if (rc == -2) { printf("ERR bad backend\r\n"); return; }
-            if (rc < 0)   { printf("ERR init\r\n"); return; }
-        }
-        OV7670_BusReport();
-    } else if (!strcmp(argv[0], "SCCBTEST")) {
-        int which = (argc >= 2) ? (int)strtol(argv[1], NULL, 0) : -1;
-        int n     = (argc >= 3) ? (int)strtol(argv[2], NULL, 0) : 200;
-        int att   = (argc >= 4) ? (int)strtol(argv[3], NULL, 0) : 1;
-        int stopw = (argc >= 5) ? (int)strtol(argv[4], NULL, 0) : 1;
-        if (n < 1) n = 1;
-        OV7670_BusTest(which, n, att, stopw);
-    } else if (!strcmp(argv[0], "WIN")) {
-        if (argc < 5) { printf("ERR usage WIN <hs> <he> <vs> <ve>\r\n"); return; }
-        int hs = (int)strtol(argv[1], NULL, 0), he = (int)strtol(argv[2], NULL, 0);
-        int vs = (int)strtol(argv[3], NULL, 0), ve = (int)strtol(argv[4], NULL, 0);
-        ov7670_set_hw(hs, he, vs, ve);
-        printf("WIN h[%d..%d] v[%d..%d]\r\n", hs, he, vs, ve);
-    } else if (!strcmp(argv[0], "WARM")) {
-        int n = (argc >= 2) ? (int)strtol(argv[1], NULL, 0) : 3;
-        for (int i = 0; i < n; i++) (void)OV7670_SyncFrame(2000);
-        printf("WARM %d frames\r\n", n);
-    } else if (!strcmp(argv[0], "DUP")) {
-        uint32_t lb = (argc >= 2) ? (uint32_t)strtol(argv[1], NULL, 0) : 352u;
-        cmd_dup(lb);
-    } else if (!strcmp(argv[0], "STRIP")) {
-        if (argc < 4) { printf("ERR usage STRIP <lineBytes> <start> <lines>\r\n"); return; }
-        uint32_t lb    = (uint32_t)strtol(argv[1], NULL, 0);
-        uint32_t start = (uint32_t)strtol(argv[2], NULL, 0);
-        uint32_t n     = (uint32_t)strtol(argv[3], NULL, 0);
-        printf("DBG strip enter lb=%lu start=%lu n=%lu\r\n",
-               (unsigned long)lb, (unsigned long)start, (unsigned long)n);
-        int got = OV7670_CaptureStrip(lb, start, n);
-        printf("DBG strip ret=%d\r\n", got);
-        if (got < 0) { printf("ERR strip %d\r\n", got); return; }
-        ov7670_capture_stats_t st = OV7670_LastCapture();
-        printf("STRIPINFO lines=%lu dropouts=%lu bytes=%d\r\n",
-               (unsigned long)st.lines, (unsigned long)st.dropouts, got);
-        if (st.dropouts != 0) { printf("ERR dropouts\r\n"); return; }
-        send_strip(got, lb / 2u, start, n);
-    } else if (!strcmp(argv[0], "FRAME")) {
-        /* Whole frame from one command: the firmware walks the strips itself
-         * and streams each chunk.  Nothing is sent to the board between
-         * chunks, so a frame can no longer be lost to a dropped command. */
-        const ov7670_mode_t *m = ov7670_mode_info(ov7670_current_mode());
-        uint32_t lb    = (argc >= 2) ? (uint32_t)strtol(argv[1], NULL, 0)
-                                     : (uint32_t)m->width * 2u;
-        uint32_t total = (argc >= 3) ? (uint32_t)strtol(argv[2], NULL, 0)
-                                     : (uint32_t)m->height;
-        if (lb == 0 || lb > MAX_LINE_BYTES || total == 0) {
-            printf("ERR frame bad geometry lb=%lu lines=%lu\r\n",
-                   (unsigned long)lb, (unsigned long)total);
-            return;
-        }
-        uint32_t nstrips = (total + STRIP_LINES - 1u) / STRIP_LINES;
-        printf("---FRAME-BEGIN w=%lu h=%lu strip=%u strips=%lu mode=%d %s---\r\n",
-               (unsigned long)(lb / 2u), (unsigned long)total,
-               (unsigned)STRIP_LINES, (unsigned long)nstrips,
-               ov7670_current_mode(), m->name);
-        uint32_t frame_crc = 0, frame_bytes = 0;
-        for (uint32_t y = 0; y < total; y += STRIP_LINES) {
-            uint32_t n = total - y;
-            if (n > STRIP_LINES) n = STRIP_LINES;
-            int got = OV7670_CaptureStrip(lb, y, n);
-            if (got < 0) {
-                ov7670_capture_stats_t st = OV7670_LastCapture();
-                printf("ERR frame strip start=%lu ret=%d lines=%lu drop=%lu\r\n",
-                       (unsigned long)y, got,
-                       (unsigned long)st.lines, (unsigned long)st.dropouts);
-                return;
-            }
-            frame_crc = Stream_Crc32Update(frame_crc, OV7670_Buffer(), (uint32_t)got);
-            frame_bytes += (uint32_t)got;
-            send_strip(got, lb / 2u, y, n);
-        }
-        /* Optional motion check: re-capture the very first strip now that the
-         * frame is finished.  Because the strips come from different physical
-         * frames spread over tens of seconds, any movement in the scene tears
-         * the assembly at chunk boundaries.  Comparing this re-read against
-         * the frame's first chunk turns "was the scene still?" into a
-         * measurement the host can act on. */
-        if (argc >= 4 && strtol(argv[3], NULL, 0) != 0) {
-            uint32_t n = (total > STRIP_LINES) ? STRIP_LINES : total;
-            int got = OV7670_CaptureStrip(lb, 0, n);
-            if (got > 0)
-                send_strip_named("VERIFY", got, lb / 2u, 0, n);
-            else
-                printf("DBG verify strip failed ret=%d\r\n", got);
-        }
-        printf("---FRAME-END bytes=%lu crc=%08lX---\r\n",
-               (unsigned long)frame_bytes, (unsigned long)frame_crc);
-    } else if (!strcmp(argv[0], "SNAP")) {
-        /* One frame, averaged 2x2 in the MCU — immune to scene motion. */
-        const ov7670_mode_t *m = ov7670_mode_info(ov7670_current_mode());
-        uint32_t shortlines = 0;
-        int got = OV7670_Snapshot(m->width, &shortlines);
-        if (got < 0) {
-            printf("ERR snap ret=%d (mode %s is %ux%u; need %ux%u)\r\n",
-                   got, m->name, m->width, m->height, SNAP_W * 2u, SNAP_H * 2u);
-            return;
-        }
-        printf("SNAPINFO out=%ux%u from=%ux%u bytes=%d short=%lu\r\n",
-               (unsigned)SNAP_W, (unsigned)SNAP_H, m->width, m->height, got,
-               (unsigned long)shortlines);
-        send_strip_named("SNAP", got, SNAP_W, 0, SNAP_H);
-    } else if (!strcmp(argv[0], "FINIT")) {
-        /* Prescaler index: clock = APB1(42 MHz) / 2^(idx+1).
-         * Default 4 (= /32, 1.3 MHz) because that is reliable on jumper wires;
-         * raise it with FSPEED once FID is stable. */
-        int idx = (argc >= 2) ? (int)strtol(argv[1], NULL, 0) : 4;
-        if (idx < 0 || idx > 7) { printf("ERR presc 0..7\r\n"); return; }
-        int rc = w25_init((uint32_t)idx);
-        s_flash_ok = (rc == 0);
-        uint8_t mfg = 0, type = 0, cap = 0;
-        (void)w25_read_id(&mfg, &type, &cap);
-        printf("FINIT rc=%d clk=%lu Hz id=%02X %02X %02X %s\r\n",
-               rc, (unsigned long)(42000000u >> (idx + 1)), mfg, type, cap,
-               (mfg == 0xEF) ? "[Winbond]" : "[no/bad response]");
-        if (rc != 0)
-            printf("FINIT hint: check 3V3, GND, WP#(pin3) and HOLD#(pin7) tied "
-                   "HIGH, CS=PB12 SCK=PB13 MISO=PB14 MOSI=PB15\r\n");
-    } else if (!strcmp(argv[0], "FID")) {
-        uint8_t mfg = 0, type = 0, cap = 0;
-        int rc = w25_read_id(&mfg, &type, &cap);
-        printf("FID rc=%d %02X %02X %02X (expect EF 40 17)\r\n",
-               rc, mfg, type, cap);
-    } else if (!strcmp(argv[0], "FSPEED")) {
-        if (argc < 2) { printf("ERR usage FSPEED 0..7\r\n"); return; }
-        int idx = (int)strtol(argv[1], NULL, 0);
-        if (idx < 0 || idx > 7) { printf("ERR presc 0..7\r\n"); return; }
-        w25_set_speed((uint32_t)idx);
-        uint8_t mfg = 0, type = 0, cap = 0;
-        (void)w25_read_id(&mfg, &type, &cap);
-        printf("FSPEED idx=%d -> %lu Hz, id=%02X %02X %02X\r\n",
-               idx, (unsigned long)(42000000u >> (idx + 1)), mfg, type, cap);
-    } else if (!strcmp(argv[0], "FSTATUS")) {
-        uint8_t st = w25_read_status();
-        printf("FSTATUS 0x%02X busy=%d wel=%d\r\n", st,
-               (st & W25_SR1_BUSY) ? 1 : 0, (st & W25_SR1_WEL) ? 1 : 0);
-    } else if (!strcmp(argv[0], "FTEST")) {
-        uint32_t addr = (argc >= 2) ? (uint32_t)strtol(argv[1], NULL, 0) : 0u;
-        int32_t bad = -1;
-        uint32_t t0 = Platform_GetTick();
-        int rc = w25_self_test(addr, &bad);
-        printf("FTEST addr=0x%06lX rc=%d firstbad=%ld ms=%lu %s\r\n",
-               (unsigned long)addr, rc, (long)bad,
-               (unsigned long)(Platform_GetTick() - t0),
-               (rc == 0) ? "[erase+program+verify OK]" : "[FAILED]");
-    } else if (!strcmp(argv[0], "FERASE")) {
-        /* Erase N 64 KB blocks from block 0.  A VGA frame needs 10. */
-        uint32_t nblocks = (argc >= 2) ? (uint32_t)strtol(argv[1], NULL, 0) : 10u;
-        uint32_t t0 = Platform_GetTick();
-        for (uint32_t b = 0; b < nblocks; b++) {
-            int rc = w25_erase_block(b * W25_BLOCK_SIZE);
-            if (rc != 0) {
-                printf("ERR erase block %lu rc=%d\r\n", (unsigned long)b, rc);
-                return;
-            }
-            printf("FERASE block %lu/%lu done\r\n",
-                   (unsigned long)(b + 1u), (unsigned long)nblocks);
-        }
-        printf("FERASE %lu blocks (%lu KB) in %lu ms\r\n",
-               (unsigned long)nblocks, (unsigned long)(nblocks * 64u),
-               (unsigned long)(Platform_GetTick() - t0));
-    } else if (!strcmp(argv[0], "FDUMP")) {
-        /* Small hex dump for eyeballing raw contents. */
-        uint32_t addr = (argc >= 2) ? (uint32_t)strtol(argv[1], NULL, 0) : 0u;
-        uint32_t len  = (argc >= 3) ? (uint32_t)strtol(argv[2], NULL, 0) : 64u;
-        if (len > 256u) len = 256u;
-        uint8_t tmp[256];
-        int rc = w25_fast_read(addr, tmp, len);
-        if (rc != 0) { printf("ERR fast_read rc=%d\r\n", rc); return; }
-        for (uint32_t i = 0; i < len; i += 16) {
-            printf("FDUMP %06lX:", (unsigned long)(addr + i));
-            for (uint32_t j = 0; j < 16 && i + j < len; j++)
-                printf(" %02X", tmp[i + j]);
-            printf("\r\n");
-        }
-    } else if (!strcmp(argv[0], "FLASHREAD")) {
-        /* Stream a range out of flash using the same base64+CRC32 chunk format
-         * as the camera paths, so the host tooling needs no new parser.
-         * The camera buffer is reused as scratch. */
-        if (argc < 3) { printf("ERR usage FLASHREAD <addr> <len>\r\n"); return; }
-        uint32_t addr = (uint32_t)strtol(argv[1], NULL, 0);
-        uint32_t len  = (uint32_t)strtol(argv[2], NULL, 0);
-        uint32_t chunk = CAM_BUF_BYTES;
-        uint8_t *buf = OV7670_Buffer();
-        printf("---FLASH-BEGIN addr=%lu len=%lu chunk=%lu---\r\n",
-               (unsigned long)addr, (unsigned long)len, (unsigned long)chunk);
-        uint32_t crc = 0;
-        for (uint32_t off = 0; off < len; off += chunk) {
-            uint32_t n = len - off;
-            if (n > chunk) n = chunk;
-            int rc = w25_fast_read(addr + off, buf, n);
-            if (rc != 0) { printf("ERR fast_read rc=%d\r\n", rc); return; }
-            crc = Stream_Crc32Update(crc, buf, n);
-            ov7670_capture_stats_t st = OV7670_LastCapture();
-            Stream_SendB64("STRIP", buf, (int)n, n, off, 1, &st);
-        }
-        printf("---FLASH-END bytes=%lu crc=%08lX---\r\n",
-               (unsigned long)len, (unsigned long)crc);
-    } else if (!strcmp(argv[0], "RESET")) {
-        printf("RESET\r\nOK\r\n");
-        Platform_SystemReset();
-    } else if (!Console_ExtraCommand(argc, argv)) {
-        printf("ERR unknown '%s'\r\n", argv[0]);
+    default:
+        return Q_SUPER(&Console_active);
     }
-    printf("OK\r\n");
+}
+
+/* sending: the driver owns me->tx; everything that needs the UART waits */
+static QState Console_sending(Console * const me, QEvt const * const e)
+{
+    switch (e->sig) {
+    case TEXT_SIG:
+    case STRIP_SIG:
+    case STRIP_NEXT_SIG:
+        defer(me, e);
+        return Q_HANDLED();
+    case TX_DONE_SIG:
+        return Q_TRAN(&Console_idle);
+    default:
+        return Q_SUPER(&Console_active);
+    }
 }

@@ -55,6 +55,11 @@ int OV7670_CaptureStrip(uint32_t line_bytes, uint32_t start, uint32_t n)
     return cam_capture_strip(line_bytes, start, n);
 }
 
+int OV7670_CaptureStripNow(uint32_t line_bytes, uint32_t start, uint32_t n)
+{
+    return cam_capture_strip_now(line_bytes, start, n);
+}
+
 int OV7670_Snapshot(uint32_t in_w, uint32_t *short_lines) { return cam_snapshot(in_w, short_lines); }
 
 void OV7670_ProbeGeometry(void) { cam_probe(); }
