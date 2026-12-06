@@ -6,7 +6,7 @@
  * Service pins (Saleae):
  *   PC8  high while any task except IDLE runs  -> CPU busy (LR3: App_Poll pass)
  *   PC9  high from the B1 interrupt until the button task runs (as in LR3)
- *   PC10 high while the long-operation task (frame capture) runs -> preemption
+ *   PC10 high while the long-operation task runs (LR5: AO Camera) -> preemption
  *   PC11 pulse in every tick interrupt                          -> tick cost
  */
 #ifndef PLATFORM_TRACE_H
@@ -32,6 +32,9 @@ uint32_t Platform_TraceRead(platform_trace_t *out, uint32_t max);
 
 /** The task whose run time the long-operation pin PC10 shows. */
 void Platform_TraceSetLongOpTask(void *task);
+
+/** Every tick (from vApplicationTickHook): PC11 pulse, 64-bit extension. */
+void Platform_TraceTick(void);
 
 /** Extended 64-bit DWT counter, also used for run-time stats. */
 uint64_t Platform_RtosStatsCounter(void);

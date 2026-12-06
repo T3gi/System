@@ -310,9 +310,80 @@ static void test_stuck_chip_does_not_hang(void)
     TEST_ASSERT_FALSE(Journal_Append(DAMPER_OPEN, DAMPER_SRC_TEMP, 2650, 1000));
 }
 
+/* --- LR5: the same append in steps (AO Logger) ----------------------------- */
+
+/* What Logger does with its 1 ms FLASH_POLL, written as a loop. */
+static int poll_until_idle(void)
+{
+    int polls = 0;
+    while (w25_busy()) {
+        polls++;
+        TEST_ASSERT_TRUE_MESSAGE(polls < 100, "flash never became idle");
+    }
+    return polls;
+}
+
+static bool append_in_steps(uint8_t state, uint8_t source, int16_t temp, uint32_t t)
+{
+    journal_op_t op;
+    if (!Journal_Prepare(state, source, temp, t, &op)) return false;
+    if (op.need_erase) {
+        if (w25_erase_sector_start(op.addr) != 0) return false;
+        (void)poll_until_idle();
+    }
+    if (w25_page_program_start(op.addr, op.rec, JOURNAL_RECORD_SIZE) != 0) return false;
+    (void)poll_until_idle();
+    Journal_Commit();
+    return true;
+}
+
+/* The steps write the same 16 bytes as test_record_format_on_the_flash. */
+static void test_steps_write_the_same_record(void)
+{
+    static const uint8_t expected[JOURNAL_RECORD_SIZE] = {
+        0x01, 0x00, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00,
+        0x5A, 0x0A, 0x01, 0x01, 0x8E, 0xC5, 0x96, 0x46,
+    };
+    init_quiet();
+    TEST_ASSERT_TRUE(append_in_steps(DAMPER_OPEN, DAMPER_SRC_TEMP, 2650, 1000));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, slot(0), JOURNAL_RECORD_SIZE);
+}
+
+/* Erase only for the first slot of a sector. */
+static void test_prepare_asks_for_an_erase_only_at_a_sector_start(void)
+{
+    journal_op_t op;
+    init_quiet();
+    TEST_ASSERT_TRUE(Journal_Prepare(DAMPER_OPEN, DAMPER_SRC_TEMP, 2650, 1000, &op));
+    TEST_ASSERT_TRUE(op.need_erase);
+    TEST_ASSERT_EQUAL_HEX32(BASE, op.addr);
+    TEST_ASSERT_TRUE(append_in_steps(DAMPER_OPEN, DAMPER_SRC_TEMP, 2650, 1000));
+    TEST_ASSERT_TRUE(Journal_Prepare(DAMPER_CLOSED, DAMPER_SRC_TEMP, 2400, 2000, &op));
+    TEST_ASSERT_FALSE(op.need_erase);
+    TEST_ASSERT_EQUAL_HEX32(BASE + JOURNAL_RECORD_SIZE, op.addr);
+}
+
+/* The start functions do not wait: while the chip is busy they refuse. */
+static void test_start_refuses_while_the_chip_is_busy(void)
+{
+    journal_op_t op;
+    init_quiet();
+    fake_w25_busy_polls = 10;
+    TEST_ASSERT_TRUE(Journal_Prepare(DAMPER_OPEN, DAMPER_SRC_TEMP, 2650, 1000, &op));
+    TEST_ASSERT_EQUAL_INT(0, w25_erase_sector_start(op.addr));
+    TEST_ASSERT_TRUE(w25_busy());
+    TEST_ASSERT_EQUAL_INT(-3, w25_page_program_start(op.addr, op.rec, JOURNAL_RECORD_SIZE));
+    TEST_ASSERT_EQUAL_INT(-1, w25_erase_sector_start(op.addr));
+    TEST_ASSERT_TRUE(poll_until_idle() > 0);
+    TEST_ASSERT_EQUAL_INT(0, w25_page_program_start(op.addr, op.rec, JOURNAL_RECORD_SIZE));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_steps_write_the_same_record);
+    RUN_TEST(test_prepare_asks_for_an_erase_only_at_a_sector_start);
+    RUN_TEST(test_start_refuses_while_the_chip_is_busy);
     RUN_TEST(test_init_on_an_empty_chip);
     RUN_TEST(test_empty_journal_prints_empty);
     RUN_TEST(test_missing_chip_is_reported);

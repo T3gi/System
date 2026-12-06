@@ -104,23 +104,23 @@ bool Journal_Init(void)
     return true;
 }
 
-bool Journal_Append(uint8_t state, uint8_t source, int16_t temp_c100, uint32_t t_ms)
+bool Journal_Prepare(uint8_t state, uint8_t source, int16_t temp_c100, uint32_t t_ms,
+                     journal_op_t *op)
 {
-    uint8_t r[JOURNAL_RECORD_SIZE];
+    uint8_t *r = op->rec;
 
     if (!s_ok) {
         return false;
     }
 
-    /* Find a free slot.  A slot at the start of a sector: erase the sector
-     * first (it may hold records from the previous lap of the ring).  Any
-     * other slot: use it if it is still erased, otherwise step over it (a
+    /* Find a free slot.  A slot at the start of a sector: the sector has to be
+     * erased first (it may hold records from the previous lap of the ring).
+     * Any other slot: use it if it is still erased, otherwise step over it (a
      * record half-written before a power cut). */
+    op->need_erase = false;
     for (uint32_t tries = 0; tries < SLOTS_PER_SECTOR; tries++) {
         if (s_next_slot % SLOTS_PER_SECTOR == 0) {
-            if (w25_erase_sector(slot_addr(s_next_slot)) != 0) {
-                return false;
-            }
+            op->need_erase = true;
             break;
         }
         if (w25_fast_read(slot_addr(s_next_slot), r, JOURNAL_RECORD_SIZE) != 0) {
@@ -131,6 +131,7 @@ bool Journal_Append(uint8_t state, uint8_t source, int16_t temp_c100, uint32_t t
         }
         s_next_slot = (s_next_slot + 1) % JOURNAL_SLOTS;
     }
+    op->addr = slot_addr(s_next_slot);
 
     /* Pack the record: bytes 0..11 are the data, 12..15 their CRC. */
     memcpy(&r[0], &s_next_seq, 4);
@@ -140,15 +141,31 @@ bool Journal_Append(uint8_t state, uint8_t source, int16_t temp_c100, uint32_t t
     r[11] = source;
     uint32_t crc = Stream_Crc32Update(0, r, 12);
     memcpy(&r[12], &crc, 4);
+    return true;
+}
 
-    if (w25_page_program(slot_addr(s_next_slot), r, JOURNAL_RECORD_SIZE) != 0) {
-        return false;
-    }
-
+void Journal_Commit(void)
+{
     s_last_slot = s_next_slot;
     s_next_slot = (s_next_slot + 1) % JOURNAL_SLOTS;
     s_next_seq++;
     s_count++;
+}
+
+bool Journal_Append(uint8_t state, uint8_t source, int16_t temp_c100, uint32_t t_ms)
+{
+    journal_op_t op;
+
+    if (!Journal_Prepare(state, source, temp_c100, t_ms, &op)) {
+        return false;
+    }
+    if (op.need_erase && w25_erase_sector(op.addr) != 0) {
+        return false;
+    }
+    if (w25_page_program(op.addr, op.rec, JOURNAL_RECORD_SIZE) != 0) {
+        return false;
+    }
+    Journal_Commit();
     return true;
 }
 

@@ -79,6 +79,13 @@ int  w25_page_program(uint32_t addr, const uint8_t *data, uint32_t len);
 int  w25_erase_sector(uint32_t addr);
 int  w25_erase_block(uint32_t addr);
 
+/* LR5: the same operations without waiting for the chip.  The caller polls
+ * w25_busy() (AO Logger does it with a 1 ms time event).  0 on success; -1 /
+ * -3 if the chip is still busy with the previous operation. */
+bool w25_busy(void);
+int  w25_page_program_start(uint32_t addr, const uint8_t *data, uint32_t len);
+int  w25_erase_sector_start(uint32_t addr);
+
 /** Fast Read (0x0B).  Any length, crosses pages/sectors freely. */
 int  w25_fast_read(uint32_t addr, uint8_t *buf, uint32_t len);
 

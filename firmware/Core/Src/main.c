@@ -23,10 +23,12 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include "app.h"
-#include "platform_camera.h"   
+#include "bsp.h"
+#include "platform_camera.h"
 #include "perf.h"
 #include "mem_diag.h"
-#include "app_rtos.h"
+#include "FreeRTOS.h"
+#include "task.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -59,7 +61,73 @@ TIM_HandleTypeDef htim3;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
+/* ---- LR5: static memory of the QP application ----------------------------
+ * Event pools, in increasing block size (pool 1, 2, 3 = bsp.h POOL_*). */
+typedef union {                       /* every event of the small pool */
+    TempEvt t; LumaEvt l; DamperEvt d; ButtonEvt b; VsyncEvt v; DoneEvt dn;
+    BusReqEvt rq; BusDoneEvt rs; LogEvt lg; ConsoleInfoEvt ci; CountEvt c;
+} SmallEvt;
+typedef union {                       /* TEXT and the received command line */
+    TextEvt t; LineEvt l;
+} TextOrLineEvt;
 
+/* sizes: app.h (POOL_*_N) */
+static QF_MPOOL_EL(SmallEvt)      l_poolSmall[POOL_SMALL_N];
+static QF_MPOOL_EL(StripEvt)      l_poolMedium[POOL_MEDIUM_N];
+static QF_MPOOL_EL(TextOrLineEvt) l_poolText[POOL_TEXT_N];
+
+static QSubscrList l_subscrSto[MAX_PUB_SIG];
+
+/* Queue lengths and stacks (words) per AO.  Stacks are a first estimate, to
+ * be checked with STACK; -DSTACK_xxx=n overrides one. */
+#define AO_DEF(name_, qlen_, stack_words_) \
+    static QEvtPtr     l_##name_##QSto[qlen_];  \
+    static StackType_t l_##name_##Stk[stack_words_];
+
+#ifndef STACK_BUTTON
+#define STACK_BUTTON     384
+#endif
+#ifndef STACK_BUS
+#define STACK_BUS        512
+#endif
+#ifndef STACK_SENSOR
+#define STACK_SENSOR     320
+#endif
+#ifndef STACK_CONTROLLER
+#define STACK_CONTROLLER 384
+#endif
+#ifndef STACK_MONITOR
+#define STACK_MONITOR    512
+#endif
+#ifndef STACK_CONSOLE
+#define STACK_CONSOLE    512
+#endif
+#ifndef STACK_LOGGER
+#define STACK_LOGGER     640
+#endif
+#ifndef STACK_CAMERA
+#define STACK_CAMERA     512
+#endif
+
+AO_DEF(button,      8, STACK_BUTTON)
+AO_DEF(bus,        16, STACK_BUS)
+AO_DEF(sensor,      8, STACK_SENSOR)
+AO_DEF(controller, 16, STACK_CONTROLLER)
+AO_DEF(monitor,    24, STACK_MONITOR)
+AO_DEF(console,    32, STACK_CONSOLE)
+AO_DEF(logger,      8, STACK_LOGGER)
+AO_DEF(camera,     16, STACK_CAMERA)
+
+static void start_ao(QActive *ao, uint8_t prio, const char *name,
+                     QEvtPtr *qsto, uint16_t qlen, StackType_t *stk, uint32_t stk_bytes)
+{
+    QActive_setAttr(ao, TASK_NAME_ATTR, name);
+    QActive_start(ao, prio, qsto, qlen, stk, stk_bytes, NULL);
+    BSP_RegisterAo(ao, qlen, name);
+}
+#define START(ao_, prio_, name_, var_) \
+    start_ao((ao_), (prio_), (name_), l_##var_##QSto, (uint16_t)Q_DIM(l_##var_##QSto), \
+             l_##var_##Stk, (uint32_t)sizeof(l_##var_##Stk))
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -129,15 +197,48 @@ int main(void)
          (unsigned)STRIP_BYTES, (unsigned)STRIP_LINES, (unsigned)MAX_LINE_BYTES);
   printf("========================================\r\n");
 
-  /* Self-test, camera bring-up and the command console live in App/. */
-  App_Init();
+  BSP_Init();
+
+  /* Self-test, journal, camera bring-up, READY banner (boot.c) - before any
+   * AO exists, with plain blocking output as in LR3/LR4. */
+  BootResult boot = Boot_Run();
+
+  /* LR5: QP/C on FreeRTOS (docs/qp-design.md).  QF creates one FreeRTOS task
+   * and one queue per AO, all in static memory. */
+  QF_init();
+  QF_poolInit(l_poolSmall,  sizeof(l_poolSmall),  sizeof(l_poolSmall[0]));
+  QF_poolInit(l_poolMedium, sizeof(l_poolMedium), sizeof(l_poolMedium[0]));
+  QF_poolInit(l_poolText,   sizeof(l_poolText),   sizeof(l_poolText[0]));
+  QActive_psInit(l_subscrSto, Q_DIM(l_subscrSto));
+
+  Button_ctor();
+  Bus_ctor();
+  Sensor_ctor();
+  Controller_ctor(boot.journal_ok);
+  Monitor_ctor();
+  Console_ctor();
+  Logger_ctor(boot.journal_ok);
+  Camera_ctor(boot.camera_ok);
+
+  /* Console first: the others may print from their initial transition. */
+  START(AO_Console,    PRIO_CONSOLE,    "Console",    console);
+  START(AO_Button,     PRIO_BUTTON,     "Button",     button);
+  START(AO_Bus,        PRIO_BUS,        "Bus",        bus);
+  START(AO_Sensor,     PRIO_SENSOR,     "Sensor",     sensor);
+  START(AO_Controller, PRIO_CONTROLLER, "Controller", controller);
+  START(AO_Monitor,    PRIO_MONITOR,    "Monitor",    monitor);
+  START(AO_Logger,     PRIO_LOGGER,     "Logger",     logger);
+  START(AO_Camera,     PRIO_CAMERA,     "Camera",     camera);
+
+  printf("QP/C %s on FreeRTOS %s tick=%u Hz, %u AOs, no FreeRTOS heap\r\n",
+         QP_versionStr, tskKERNEL_VERSION_NUMBER, (unsigned)configTICK_RATE_HZ, 8u);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  /* LR4: the super loop is gone.  AppRtos_Start() creates the tasks
-   * (docs/rtos-design.md) and starts the scheduler; it never returns. */
-  AppRtos_Start();
+  /* LR5: QF_run() calls QF_onStartup() (interrupts that post events) and
+   * vTaskStartScheduler(); it never returns. */
+  (void)QF_run();
   while (1)
   {
     /* USER CODE END WHILE */
@@ -436,9 +537,9 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
-  /* LR4: the ISR wakes a task (FromISR API), so priority >= 5. */
+  /* The ISR posts an event (FromISR API), so priority >= 5.  LR5: enabled in
+   * QF_onStartup(), once AO Button exists. */
   HAL_NVIC_SetPriority(EXTI15_10_IRQn, 6, 0);
-  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
   /* USER CODE END MX_GPIO_Init_2 */
 }
 

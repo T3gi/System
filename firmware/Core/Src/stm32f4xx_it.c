@@ -22,7 +22,8 @@
 #include "stm32f4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "platform_board.h"
+void BSP_Usart2Irq(void);   /* bsp.c */
+void BSP_ButtonIrq(void);   /* bsp.c */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -171,9 +172,10 @@ void DebugMon_Handler(void)
 void USART2_IRQHandler(void)
 {
   /* USER CODE BEGIN USART2_IRQn 0 */
-  /* Console RX: the byte goes into the ring buffer here, so HAL sees no
-   * pending RXNE and its handler below has nothing to do. */
-  Platform_Console_IrqHandler();
+  /* LR5: receive (CMD events) and the interrupt-driven transmitter of AO
+   * Console are both in bsp.c; HAL's UART interrupt path is not used. */
+  BSP_Usart2Irq();
+  return;
   /* USER CODE END USART2_IRQn 0 */
   HAL_UART_IRQHandler(&huart2);
   /* USER CODE BEGIN USART2_IRQn 1 */
@@ -182,24 +184,10 @@ void USART2_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
-#include "perf.h"
-
-extern volatile uint32_t btn_t_event;
-extern volatile uint8_t btn_pending;
-void AppRtos_ButtonFromISR(void);
-
+/* LR5: B1 posts BUTTON to AO Button (bsp.c).  EXTI1 (camera VSYNC) is in
+ * bsp.c as well. */
 void EXTI15_10_IRQHandler(void)
 {
-    if (__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_13) != RESET) {
-        __HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_13);
-
-        btn_t_event = perf_now();
-        btn_pending = 1;
-
-        GPIOC->BSRR = GPIO_PIN_9;
-
-        /* LR4: wake the button task; it clears PC9 and reports the latency. */
-        AppRtos_ButtonFromISR();
-    }
+    BSP_ButtonIrq();
 }
 /* USER CODE END 1 */
