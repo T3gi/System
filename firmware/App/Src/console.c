@@ -222,6 +222,8 @@ static void handle_command(Console * const me, QEvt const * const e)
         forward(me, AO_Bus, e);
     } else if (is_flash_verb(v)) {
         forward(me, AO_Logger, e);
+    } else if (Metrics_IsCommand(v)) {
+        forward(me, AO_Monitor, e);
     } else {
         printf("ERR unknown '%s'\r\n", v);
         printf("OK\r\n");
@@ -257,6 +259,7 @@ void Console_Help(void)
     printf("  FDUMP [addr] [len]         hex dump\r\n");
     printf("  FLASHREAD <addr> <len>     stream a range base64+CRC\r\n");
     printf("  RESET                      reboot the MCU\r\n");
+    Metrics_Help();
 }
 
 /* ---- state machine ---------------------------------------------------------------- */
