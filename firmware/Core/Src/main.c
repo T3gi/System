@@ -93,6 +93,9 @@ static QSubscrList l_subscrSto[MAX_PUB_SIG];
 #ifndef STACK_SENSOR
 #define STACK_SENSOR     320
 #endif
+#ifndef STACK_HOG
+#define STACK_HOG        256
+#endif
 #ifndef STACK_CONTROLLER
 #define STACK_CONTROLLER 384
 #endif
@@ -112,6 +115,7 @@ static QSubscrList l_subscrSto[MAX_PUB_SIG];
 AO_DEF(button,      8, STACK_BUTTON)
 AO_DEF(bus,        16, STACK_BUS)
 AO_DEF(sensor,      8, STACK_SENSOR)
+AO_DEF(hog,         8, STACK_HOG)
 AO_DEF(controller, 16, STACK_CONTROLLER)
 AO_DEF(monitor,    24, STACK_MONITOR)
 AO_DEF(console,    32, STACK_CONSOLE)
@@ -214,6 +218,7 @@ int main(void)
   Button_ctor();
   Bus_ctor();
   Sensor_ctor();
+  Hog_ctor();
   Controller_ctor(boot.journal_ok);
   Monitor_ctor();
   Console_ctor();
@@ -225,13 +230,14 @@ int main(void)
   START(AO_Button,     PRIO_BUTTON,     "Button",     button);
   START(AO_Bus,        PRIO_BUS,        "Bus",        bus);
   START(AO_Sensor,     PRIO_SENSOR,     "Sensor",     sensor);
+  START(AO_Hog,        PRIO_HOG,        "Hog",        hog);
   START(AO_Controller, PRIO_CONTROLLER, "Controller", controller);
   START(AO_Monitor,    PRIO_MONITOR,    "Monitor",    monitor);
   START(AO_Logger,     PRIO_LOGGER,     "Logger",     logger);
   START(AO_Camera,     PRIO_CAMERA,     "Camera",     camera);
 
   printf("QP/C %s on FreeRTOS %s tick=%u Hz, %u AOs, no FreeRTOS heap\r\n",
-         QP_versionStr, tskKERNEL_VERSION_NUMBER, (unsigned)configTICK_RATE_HZ, 8u);
+         QP_versionStr, tskKERNEL_VERSION_NUMBER, (unsigned)configTICK_RATE_HZ, 9u);
   /* USER CODE END 2 */
 
   /* Infinite loop */

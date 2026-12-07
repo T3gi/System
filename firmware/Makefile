@@ -55,6 +55,8 @@ App/Src/monitor.c \
 App/Src/console.c \
 App/Src/logger.c \
 App/Src/camera.c \
+App/Src/hog.c \
+App/Src/metrics.c \
 App/Src/diag_cmds.c \
 App/Src/selftest.c \
 App/Src/stream.c \

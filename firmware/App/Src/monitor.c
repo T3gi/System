@@ -1,7 +1,7 @@
 /**
  * @file  monitor.c
- * @brief AO Monitor (was task tick): TICK / temperature lines every
- *        second.  Keeps its own copies of
+ * @brief AO Monitor (was task tick): TICK / temperature / LOAD lines every
+ *        second and the measurement commands.  Keeps its own copies of
  *        TEMP, LUMA and DAMPER from the published events.
  */
 #include "app.h"
@@ -17,6 +17,7 @@
 typedef struct {
     QActive  super;
     QTimeEvt tickTe;
+    QTimeEvt contTe;
     bool     temp_ok;
     int16_t  temp_c100;
     bool     luma_ok;
@@ -24,9 +25,6 @@ typedef struct {
     uint8_t  damper;
     uint32_t lock_until_ms;
 } Monitor;
-
-/* counters written by the AOs (metrics.h) */
-volatile Meas g_meas;
 
 static Monitor l_monitor;
 QActive * const AO_Monitor = &l_monitor.super;
@@ -39,6 +37,7 @@ void Monitor_ctor(void)
     Monitor * const me = &l_monitor;
     QActive_ctor(&me->super, Q_STATE_CAST(&Monitor_initial));
     QTimeEvt_ctorX(&me->tickTe, &me->super, MONITOR_TICK_SIG, 0U);
+    QTimeEvt_ctorX(&me->contTe, &me->super, MONITOR_CONT_SIG, 0U);
     me->temp_ok = false;            /* error line until the first reading */
     me->temp_c100 = 0;
     me->luma_ok = false;            /* "lum=-" until the first frame */
@@ -81,6 +80,14 @@ static void tick_line(Monitor * const me)
     }
 }
 
+static void schedule(Monitor * const me, uint32_t ms)
+{
+    if (ms != 0U) {
+        (void)QTimeEvt_disarm(&me->contTe);
+        QTimeEvt_armX(&me->contTe, MS(ms), 0U);
+    }
+}
+
 static QState Monitor_initial(Monitor * const me, void const * const par)
 {
     Q_UNUSED_PAR(par);
@@ -96,6 +103,7 @@ static QState Monitor_running(Monitor * const me, QEvt const * const e)
     switch (e->sig) {
     case MONITOR_TICK_SIG:
         tick_line(me);
+        Metrics_Load();
         return Q_HANDLED();
     case TEMP_SIG: {
         TempEvt const * const t = Q_EVT_CAST(TempEvt);
@@ -117,6 +125,16 @@ static QState Monitor_running(Monitor * const me, QEvt const * const e)
         me->lock_until_ms = d->lock_until_ms;
         return Q_HANDLED();
     }
+    case CMD_SIG: {
+        LineEvt const * const l = Q_EVT_CAST(LineEvt);
+        static CmdArgs a;                 /* Monitor's own scratch */
+        Cmd_Parse(&a, l->text, l->len);
+        schedule(me, Metrics_Command(&a));
+        return Q_HANDLED();
+    }
+    case MONITOR_CONT_SIG:
+        schedule(me, Metrics_Continue());
+        return Q_HANDLED();
     default:
         return Q_SUPER(&QHsm_top);
     }
