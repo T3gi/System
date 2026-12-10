@@ -1,0 +1,935 @@
+
+[MPU6050] Температура: 28.67 °C
+LOAD pct=8%
+TICK t=71220 rx=7 ore=0 drop=0 cmds=1 damper=CLOSED lock_s=277 lum=47
+[MPU6050] Температура: 28.71 °C
+LOAD pct=8%
+TICK t=72220 rx=7 ore=0 drop=0 cmds=1 damper=CLOSED lock_s=276 lum=3�мпонентів ===
+Сканування шини I2C1...
+ Знайдено пристрій за адресою: 0x1D
+hello from STM32
+
+========================================
+ STM32F411RE + OV7670 strip-capture rig [lab2-sccb-hal]
+ SYSCLK=84000000 HCLK=84000000 PCLK1=42000000 PCLK2=84000000
+ Build = Dec  9 2026 15:52:53   UART = 921600 8N1 (fixed)
+ Strip buffer = 41984 bytes (32 lines x 1312 max)
+========================================
+
+=== Запуск перевірки компонентів ===
+Сканування шини I2C1...
+ Знайдено пристрій за адресою: 0x1D
+ Знайдено пристрій за адресою: 0x68
+ Знайдено пристрій за адресою: 0x6B
+ Знайдено пристрій за адресою: 0x77
+Сканування завершено. Знайдено пристроїв: 4
+[W25Q64] JEDEC ID: 0xEF 0x40 0x17 (OK - W25Q64 знайдено)
+SELFTEST W25Q64 OK
+[MPU6050] WHO_AM_I: 0x68 (OK)
+[MPU6050] Прокинуто, активовано робочий режим.
+SELFTEST MPU6050 OK
+[LSM303D] WHO_AM_I: 0x49 (OK)
+[L3GD20]  WHO_AM_I: 0xD4 (OK)
+[BMP180]  CHIP_ID:  0x55 (OK)
+SELFTEST GY89 OK
+===================================
+>> XCLK = 21000000 Hz on PA8 (TIM1_CH1, 50% duty)
+>> SCCB backend = HAL (Mem_Write + Transmit/Receive)
+>> SCCB probe #0: PID=118(0x76) VER=115(0x73) halerr=0x0  [OV7670 OK]
+SELFTEST OV7670 OK
+SELFTEST SUMMARY 4/4 OK
+JOURNAL records=333 bad=0 next_seq=314
+LOG seq=304 t=6226 state=OPEN src=TEMP temp=29.65
+LOG seq=305 t=6226 state=OPEN src=TEMP temp=29.80
+LOG seq=306 t=6220 state=OPEN src=TEMP temp=29.00
+LOG seq=307 t=6220 state=OPEN src=TEMP temp=29.04
+LOG seq=308 t=6220 state=OPEN src=TEMP temp=29.09
+LOG seq=309 t=6220 state=OPEN src=TEMP temp=29.18
+LOG seq=310 t=19952 state=CLOSED src=CAMERA temp=28.95
+LOG seq=311 t=40013 state=OPEN src=CAMERA temp=28.71
+LOG seq=312 t=49183 state=CLOSED src=CAMERA temp=28.76
+LOG seq=313 t=72683 state=OPEN src=CAMERA temp=28.76
+MODE 1 CIF nominal=352x288 window=h[170..90] v[14..494]
+READY
+COMMANDS
+  PING                       -> PONG
+  ID                         read PID/VER over SCCB
+  MODE <n>                   0=VGA 1=CIF 2=QVGA 3=QCIF_BUILTIN
+                             4=QCIF_LINUX 5=CIF_FULLWIN 6=QVGA_FULLWIN
+                             7=VGA_FULLARRAY 656x488
+  MODES                      list modes
+  PROBE                      measure real HREF/PCLK geometry
+  FREEZE | AUTO              latch / release AEC+AGC+AWB
+  RD <reg>                   read register (hex)
+  SCCB [n] [attempts]        select back-end 0=HAL 1=HAL_MEM 2=BITBANG
+  SCCBTEST [n|-1] [reads] [attempts] [stopwait]  reliability test
+  WR <reg> <val>             write register (hex)
+  WIN <hs> <he> <vs> <ve>    set hardware window (decimal)
+  SNAP                       ONE frame, 2x2 averaged -> 176x144
+  FRAME [lineBytes] [lines] [verify]  capture+stream a whole frame
+  STRIP <lineBytes> <start> <lines>   capture + base64 one strip
+  DUP <lineBytes>            report duplicate-line distance
+  WARM <n>                   discard n frames
+  -- W25Q64 SPI flash on SPI2 (CS=PB12 SCK=PB13 MISO=PB14 MOSI=PB15) --
+  FINIT [0..7]               bring up SPI2 (0=21MHz .. 4=1.3MHz, default 4)
+  FID | FSTATUS | FSPEED <n> JEDEC id / status / clock
+  FTEST [addr]               erase+program+verify one page
+  FERASE [blocks]            erase N x 64KB (VGA frame needs 10)
+  FDUMP [addr] [len]         hex dump
+  FLASHREAD <addr> <len>     stream a range base64+CRC
+  RESET                      reboot the MCU
+  -- FreeRTOS (LR4), run by AO Monitor --
+  TASKS                      run-time stats + task list
+  STACK                      free stack per task (words) + MSP
+  HEAP                       FreeRTOS heap (LR5: not used, all static)
+  TRACE [n]                  last n context switches (DWT time)
+  CSWITCH [n]                event delivery cost to a higher-prio AO
+  STARVE <ms>                prio-6 AO posts itself work for ms
+  INVERT [n]                 Camera: n I2C reads, Hog: CPU
+  QFLOOD [n]                 n journal records without waiting
+  JSTAT                      journal counters
+  -- QP/C (LR5) --
+  QSTAT                      AO queues, defer queues, event pools, losses
+  BUSWAIT [R]                Sensor bus wait + period (R = reset)
+  LATENCY [R]                event B latency EXTI -> Button (R = reset)
+  BUSLOAD [n]                Camera: n SCCB reads through Bus
+  BUSFAIL [n]                Bus: next n transfers fail
+OK
+QP/C QP/C 8.1.6 on FreeRTOS V11.1.0 tick=1000 Hz, 9 AOs, no FreeRTOS heap
+DAMPER OPEN src=TEMP t=6222
+TICK t=6222 rx=0 ore=0 drop=0 cmds=0 damper=CLOSED lock_s=0 lum=22
+[MPU6050] Помилка отримання температури!
+LOAD pct=4%
+TICK t=7222 rx=0 ore=0 drop=0 cmds=0 damper=OPEN lock_s=0 lum=22
+[MPU6050] Температура: 29.00 °C
+LOAD pct=4%
+TICK t=8222 rx=0 ore=0 drop=0 cmds=0 damper=OPEN lock_s=0 lum=25
+[MPU6050] Температура: 28.90 °C
+LOAD pct=8%
+TICK t=9222 rx=0 ore=0 drop=0 cmds=0 damper=OPEN lock_s=0 lum=26
+[MPU6050] Температура: 28.90 °C
+LOAD pct=8%
+TICK t=10222 rx=0 ore=0 drop=0 cmds=0 damper=OPEN lock_s=0 lum=34
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+TICK t=11223 rx=0 ore=0 drop=0 cmds=0 damper=OPEN lock_s=0 lum=35
+[MPU6050] Температура: 29.00 °C
+LOAD pct=4%
+TICK t=12222 rx=0 ore=0 drop=0 cmds=0 damper=OPEN lock_s=0 lum=37
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+TICK t=13222 rx=1 ore=1 drop=0 cmds=0 damper=OPEN lock_s=0 lum=37
+[MPU6050] Температура: 28.90 °C
+LOAD pct=8%
+TICK t=14222 rx=1 ore=1 drop=0 cmds=0 damper=OPEN lock_s=0 lum=36
+[MPU6050] Температура: 28.90 °C
+LOAD pct=4%
+TICK t=15223 rx=1 ore=1 drop=0 cmds=0 damper=OPEN lock_s=0 lum=37
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=16222 rx=1 ore=1 drop=0 cmds=0 damper=OPEN lock_s=0 lum=39
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+TICK t=17222 rx=1 ore=1 drop=0 cmds=0 damper=OPEN lock_s=0 lum=40
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+TICK t=18222 rx=1 ore=1 drop=0 cmds=0 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 28.90 °C
+LOAD pct=4%
+TICK t=19223 rx=1 ore=1 drop=0 cmds=0 damper=OPEN lock_s=0 lum=42
+[MPU6050] Температура: 28.90 °C
+LOAD pct=8%
+TICK t=20222 rx=1 ore=1 drop=0 cmds=0 damper=OPEN lock_s=0 lum=42
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+CMD [CBUSWAIT R]
+ERR unknown 'CBUSWAIT'
+OK
+CMD [INVERT]
+INVERT started load=3000 hog_ms=1500 after_ms=200 mode=owner
+OK
+TICK t=21222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=43
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+STARVE done busy_ms=1500
+TICK t=22940 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=43
+[MPU6050] Температура: 28.85 °C
+LOAD pct=100%
+TICK t=23222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=43
+[MPU6050] Температура: 29.09 °C
+LOAD pct=100%
+BUSLOAD done n=3000 err=0 ms=2907 mode=owner
+OK
+TICK t=24222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=43
+[MPU6050] Температура: 29.00 °C
+LOAD pct=91%
+TICK t=25222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=47
+[MPU6050] Температура: 29.04 °C
+LOAD pct=4%
+TICK t=26222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=47
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=27222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=47
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=28222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=48
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=29222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=48
+[MPU6050] Температура: 29.04 °C
+LOAD pct=4%
+TICK t=30222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=49
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=31222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=52
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=32222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=49
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+TICK t=33222 rx=20 ore=1 drop=0 cmds=2 damper=OPEN lock_s=0 lum=48
+[MPU6050] Температура: 28.95 °C
+LOAD pct=4%
+CMD [BUSWAIT]
+BUSWAIT mode=owner
+STAT name=bus_wait n=13 min_us=535 avg_us=535 max_us=536
+STAT name=sensor_period n=27 min_us=999753 avg_us=1054851 max_us=1073000
+SENSOR ok=28 fail=0 busy=0 faults=0
+BUS xfers=3028 errors=0 faults=0
+OK
+TICK t=34222 rx=29 ore=1 drop=0 cmds=3 damper=OPEN lock_s=0 lum=47
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=35222 rx=29 ore=1 drop=0 cmds=3 damper=OPEN lock_s=0 lum=46
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=36222 rx=29 ore=1 drop=0 cmds=3 damper=OPEN lock_s=0 lum=47
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=37222 rx=29 ore=1 drop=0 cmds=3 damper=OPEN lock_s=0 lum=57
+[MPU6050] Температура: 29.04 °C
+LOAD pct=4%
+TICK t=38222 rx=29 ore=1 drop=0 cmds=3 damper=OPEN lock_s=0 lum=49
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=39222 rx=29 ore=1 drop=0 cmds=3 damper=OPEN lock_s=0 lum=44
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+CMD [BUSWAIT R]
+BUSWAIT mode=owner
+STAT name=bus_wait n=19 min_us=535 avg_us=535 max_us=536
+STAT name=sensor_period n=33 min_us=999753 avg_us=1056909 max_us=1073000
+SENSOR ok=34 fail=0 busy=0 faults=0
+BUS xfers=3034 errors=0 faults=0
+OK
+TICK t=40222 rx=40 ore=1 drop=0 cmds=4 damper=OPEN lock_s=0 lum=40
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+TICK t=41222 rx=40 ore=1 drop=0 cmds=4 damper=OPEN lock_s=0 lum=40
+[MPU6050] Температура: 29.09 °C
+LOAD pct=4%
+TICK t=42222 rx=40 ore=1 drop=0 cmds=4 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+CMD [INVERT]
+INVERT started load=3000 hog_ms=1500 after_ms=200 mode=owner
+OK
+STARVE done busy_ms=1500
+TICK t=44313 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=83%
+TICK t=44313 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=100%
+TICK t=45222 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 28.95 °C
+LOAD pct=100%
+BUSLOAD done n=3000 err=0 ms=2907 mode=owner
+OK
+TICK t=46222 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=31%
+TICK t=47222 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=4%
+TICK t=48223 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=49222 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=50222 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=51222 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=4%
+TICK t=52222 rx=48 ore=1 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 28.90 °C
+LOAD pct=8%
+TICK t=53222 rx=49 ore=2 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=54223 rx=49 ore=2 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=55222 rx=49 ore=2 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=4%
+TICK t=56222 rx=49 ore=2 drop=0 cmds=5 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+CMD [BBUSWAIT R]
+ERR unknown 'BBUSWAIT'
+OK
+TICK t=57222 rx=60 ore=2 drop=0 cmds=6 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=58223 rx=60 ore=2 drop=0 cmds=6 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 28.90 °C
+LOAD pct=8%
+TICK t=59222 rx=60 ore=2 drop=0 cmds=6 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=4%
+TICK t=60222 rx=60 ore=2 drop=0 cmds=6 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+CMD [INVERT]
+INVERT started load=3000 hog_ms=1500 after_ms=200 mode=owner
+OK
+STARVE done busy_ms=1500
+TICK t=62109 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=92%
+TICK t=62222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=100%
+TICK t=63222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=100%
+BUSLOAD done n=3000 err=0 ms=2907 mode=owner
+OK
+TICK t=64222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=11%
+TICK t=65222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=4%
+TICK t=66222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=67222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+TICK t=68222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=69223 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=4%
+TICK t=70222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=71222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=72222 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=73223 rx=68 ore=2 drop=0 cmds=7 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=4%
+CMD [BUSWAIT]
+BUSWAIT mode=owner
+STAT name=bus_wait n=13 min_us=535 avg_us=535 max_us=536
+STAT name=sensor_period n=34 min_us=999998 avg_us=1049941 max_us=1073000
+SENSOR ok=68 fail=0 busy=0 faults=0
+BUS xfers=9068 errors=0 faults=0
+OK
+TICK t=74222 rx=77 ore=2 drop=0 cmds=8 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=75222 rx=77 ore=2 drop=0 cmds=8 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=76222 rx=77 ore=2 drop=0 cmds=8 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=77223 rx=77 ore=2 drop=0 cmds=8 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=4%
+TICK t=78222 rx=77 ore=2 drop=0 cmds=8 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+CMD [BUSWAIT R]
+BUSWAIT mode=owner
+STAT name=bus_wait n=18 min_us=535 avg_us=535 max_us=536
+STAT name=sensor_period n=39 min_us=999998 avg_us=1051871 max_us=1073000
+SENSOR ok=73 fail=0 busy=0 faults=0
+BUS xfers=9073 errors=0 faults=0
+OK
+TICK t=79222 rx=88 ore=2 drop=0 cmds=9 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 28.95 °C
+LOAD pct=8%
+TICK t=80222 rx=88 ore=2 drop=0 cmds=9 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=81222 rx=88 ore=2 drop=0 cmds=9 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=4%
+CMD [INVERT]
+INVERT started load=3000 hog_ms=1500 after_ms=200 mode=owner
+OK
+STARVE done busy_ms=1500
+TICK t=83515 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=76%
+TICK t=83515 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=100%
+TICK t=84222 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=100%
+BUSLOAD done n=3000 err=0 ms=2907 mode=owner
+OK
+TICK t=85222 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=49%
+TICK t=86222 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=87222 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=4%
+TICK t=88222 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=89222 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=90222 rx=96 ore=2 drop=0 cmds=10 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+CMD [BUSWAIT]
+BUSWAIT mode=owner
+STAT name=bus_wait n=9 min_us=535 avg_us=535 max_us=535
+STAT name=sensor_period n=12 min_us=999973 avg_us=1045083 max_us=1072999
+SENSOR ok=85 fail=0 busy=0 faults=0
+BUS xfers=12085 errors=0 faults=0
+OK
+TICK t=91222 rx=105 ore=2 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=4%
+TICK t=92222 rx=105 ore=2 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=8%
+TICK t=93222 rx=105 ore=2 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=94222 rx=105 ore=2 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=95222 rx=105 ore=2 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=96222 rx=105 ore=2 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=97222 rx=106 ore=3 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=98222 rx=106 ore=3 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=99222 rx=106 ore=3 drop=0 cmds=11 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.00 °C
+LOAD pct=4%
+CMD [BINVERT]
+ERR unknown 'BINVERT'
+OK
+TICK t=100222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=101222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=102222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=103222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=4%
+TICK t=104222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=105222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=106222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=107222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=4%
+TICK t=108222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=109222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=110222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=111222 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=112223 rx=114 ore=3 drop=0 cmds=12 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+CMD [BUSWAIT]
+BUSWAIT mode=owner
+STAT name=bus_wait n=31 min_us=535 avg_us=535 max_us=536
+STAT name=sensor_period n=34 min_us=999973 avg_us=1056294 max_us=1073000
+SENSOR ok=107 fail=0 busy=0 faults=0
+BUS xfers=12107 errors=0 faults=0
+OK
+TICK t=113222 rx=123 ore=3 drop=0 cmds=13 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=114222 rx=123 ore=3 drop=0 cmds=13 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=115222 rx=123 ore=3 drop=0 cmds=13 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=116223 rx=123 ore=3 drop=0 cmds=13 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+CMD [QFLOOD 32]
+QFLOOD sent=32 queued=7 dropped=25 queue_len=8
+OK
+TICK t=117222 rx=134 ore=3 drop=0 cmds=14 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=118222 rx=134 ore=3 drop=0 cmds=14 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=119222 rx=134 ore=3 drop=0 cmds=14 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=4%
+TICK t=120223 rx=134 ore=3 drop=0 cmds=14 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+CMD [JSTAT]
+JOURNAL written=1 failed=0 test=7 btn_ignored=0
+OK
+TICK t=121222 rx=141 ore=3 drop=0 cmds=15 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=122222 rx=141 ore=3 drop=0 cmds=15 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=123222 rx=141 ore=3 drop=0 cmds=15 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=124222 rx=141 ore=3 drop=0 cmds=15 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+CMD [QSTAT]
+QUEUE Button max_used=0/8
+QUEUE Bus max_used=1/16
+QUEUE Sensor max_used=1/8
+QUEUE Hog max_used=1/8
+QUEUE Controller max_used=2/16
+QUEUE Monitor max_used=4/24
+QUEUE Console max_used=7/32
+QUEUE Logger max_used=7/8
+QUEUE Camera max_used=1/16
+DEFER Console min_free=67/72
+DEFER Logger min_free=8/8
+POOL 1 min_free=40/48
+POOL 2 min_free=6/6
+POOL 3 min_free=49/64
+LOST lines=0 logs=0
+LOST defer=0 journal=0 btn=0 vsync=0
+CAMERA samples=184 vsync_late=0 vsync_glitch=74970
+STAT name=strip_capture n=184 min_us=36858 avg_us=37124 max_us=37130
+STAT name=log_time n=1 min_us=1014 avg_us=1014 max_us=1014
+OK
+TICK t=125222 rx=148 ore=3 drop=0 cmds=16 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=126223 rx=148 ore=3 drop=0 cmds=16 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=127222 rx=148 ore=3 drop=0 cmds=16 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=128222 rx=148 ore=3 drop=0 cmds=16 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=129222 rx=148 ore=3 drop=0 cmds=16 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=130222 rx=148 ore=3 drop=0 cmds=16 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=4%
+CMD [TASKS]
+TASKS runtime (name abs_cycles pct)
+Monitor    	3211175		<1%
+Console    	2443146		<1%
+IDLE       	9549855266		85%
+Button     	1488		<1%
+Hog        	510329052		4%
+Logger     	44511		<1%
+Bus        	447191773		4%
+Sensor     	852321		<1%
+Controller 	640166		<1%
+Camera     	637685392		5%
+TASKS list (name state prio free_words num)
+Monitor    	X	4	361	7
+Console    	R	3	371	1
+IDLE       	R	0	117	10
+Button     	B	9	348	2
+Hog        	B	6	125	5
+Logger     	B	2	570	8
+Bus        	B	8	411	3
+Sensor     	B	7	253	4
+Controller 	B	5	247	6
+Camera     	B	1	377	9
+OK
+TICK t=131222 rx=155 ore=3 drop=0 cmds=17 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=132222 rx=155 ore=3 drop=0 cmds=17 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=133222 rx=155 ore=3 drop=0 cmds=17 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=134222 rx=155 ore=3 drop=0 cmds=17 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=135222 rx=155 ore=3 drop=0 cmds=17 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=136222 rx=155 ore=3 drop=0 cmds=17 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=137222 rx=155 ore=3 drop=0 cmds=17 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+CMD [STARVE 3000]
+STARVE done busy_ms=3000
+OK
+TICK t=140350 rx=168 ore=3 drop=0 cmds=18 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=98%
+TICK t=140350 rx=168 ore=3 drop=0 cmds=18 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=100%
+TICK t=140350 rx=168 ore=3 drop=0 cmds=18 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=100%
+TICK t=141223 rx=168 ore=3 drop=0 cmds=18 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=5%
+TICK t=142222 rx=168 ore=3 drop=0 cmds=18 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=143222 rx=168 ore=3 drop=0 cmds=18 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=144222 rx=168 ore=3 drop=0 cmds=18 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=145223 rx=168 ore=3 drop=0 cmds=18 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=4%
+CMD [TASKS]
+TASKS runtime (name abs_cycles pct)
+Monitor    	3773907		<1%
+Console    	2802761		<1%
+IDLE       	10551897557		84%
+Button     	1488		<1%
+Logger     	44511		<1%
+Hog        	765465423		6%
+Bus        	447837591		3%
+Sensor     	953919		<1%
+Controller 	708077		<1%
+Camera     	703825777		5%
+TASKS list (name state prio free_words num)
+Monitor    	X	4	353	7
+Console    	R	3	371	1
+IDLE       	R	0	117	10
+Button     	B	9	348	2
+Logger     	B	2	570	8
+Hog        	B	6	125	5
+Bus        	B	8	411	3
+Sensor     	B	7	253	4
+Controller 	B	5	247	6
+Camera     	B	1	377	9
+OK
+TICK t=146222 rx=175 ore=3 drop=0 cmds=19 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=147222 rx=175 ore=3 drop=0 cmds=19 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=148222 rx=175 ore=3 drop=0 cmds=19 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+CMD [TRACE 32]
+TRC t_us=48025673 dt_us=0 task=Monitor
+TRC t_us=48025696 dt_us=22 task=Camera
+TRC t_us=48025726 dt_us=29 task=IDLE
+TRC t_us=48524891 dt_us=499164 task=Camera
+TRC t_us=48524920 dt_us=29 task=IDLE
+TRC t_us=48597497 dt_us=72576 task=Camera
+TRC t_us=48634935 dt_us=37437 task=Controller
+TRC t_us=48634958 dt_us=23 task=Monitor
+TRC t_us=48634980 dt_us=22 task=Camera
+TRC t_us=48635010 dt_us=29 task=IDLE
+TRC t_us=48684895 dt_us=49884 task=Sensor
+TRC t_us=48684915 dt_us=19 task=Bus
+TRC t_us=48685427 dt_us=512 task=Sensor
+TRC t_us=48685488 dt_us=61 task=Controller
+TRC t_us=48685512 dt_us=23 task=Monitor
+TRC t_us=48685747 dt_us=234 task=Console
+TRC t_us=48685798 dt_us=51 task=IDLE
+TRC t_us=48691746 dt_us=5948 task=Console
+TRC t_us=48691794 dt_us=48 task=IDLE
+TRC t_us=48695646 dt_us=3851 task=Console
+TRC t_us=48695694 dt_us=47 task=IDLE
+TRC t_us=48696773 dt_us=1078 task=Console
+TRC t_us=48696800 dt_us=27 task=IDLE
+TRC t_us=49134891 dt_us=438090 task=Camera
+TRC t_us=49134920 dt_us=29 task=IDLE
+TRC t_us=49206776 dt_us=71856 task=Camera
+TRC t_us=49244211 dt_us=37434 task=Controller
+TRC t_us=49244234 dt_us=23 task=Monitor
+TICK t=149223 rx=185 ore=3 drop=0 cmds=20 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=5%
+TICK t=150222 rx=185 ore=3 drop=0 cmds=20 damper=OPEN lock_s=0 lum=42
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=151222 rx=185 ore=3 drop=0 cmds=20 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=152222 rx=185 ore=3 drop=0 cmds=20 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=153222 rx=185 ore=3 drop=0 cmds=20 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=4%
+TICK t=154222 rx=185 ore=3 drop=0 cmds=20 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=155223 rx=185 ore=3 drop=0 cmds=20 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=156222 rx=185 ore=3 drop=0 cmds=20 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+CMD [BUSFAIL 5]
+BUSFAIL next=5 transfers fail
+OK
+TICK t=157221 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=4%
+TICK t=158221 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Помилка отримання температури!
+LOAD pct=8%
+BUS fault after 3 errors, restarting I2C
+SENSOR fault t=159223
+TICK t=159224 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Помилка отримання температури!
+LOAD pct=8%
+BUS recovered
+SENSOR recovered t=159524
+TICK t=160222 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=161222 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=4%
+TICK t=162222 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.04 °C
+LOAD pct=8%
+TICK t=163223 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=164222 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=165222 rx=196 ore=3 drop=0 cmds=21 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=4%
+CMD [BUSWAIT]
+BUSWAIT mode=owner
+STAT name=bus_wait n=87 min_us=54 avg_us=521 max_us=1188
+STAT name=sensor_period n=87 min_us=999973 avg_us=1058126 max_us=1073000
+SENSOR ok=158 fail=5 busy=0 faults=1
+BUS xfers=12163 errors=5 faults=1
+OK
+TICK t=166222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=167222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=168222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=4%
+TICK t=169222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.09 °C
+LOAD pct=8%
+TICK t=170222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=171222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=172222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=4%
+TICK t=173222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=174222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=175222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=176222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=4%
+TICK t=177222 rx=205 ore=3 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=178222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=179222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.37 °C
+LOAD pct=8%
+TICK t=180222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=4%
+TICK t=181222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=182222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=42
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=183222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=184223 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=185222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=42
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=186222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=187222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=188223 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=4%
+TICK t=189222 rx=206 ore=4 drop=0 cmds=22 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+CMD [CCSWITCH 1000]
+ERR unknown 'CCSWITCH'
+OK
+TICK t=190222 rx=220 ore=4 drop=0 cmds=23 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=191222 rx=220 ore=4 drop=0 cmds=23 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=192223 rx=220 ore=4 drop=0 cmds=23 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=4%
+TICK t=193222 rx=220 ore=4 drop=0 cmds=23 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=194222 rx=220 ore=4 drop=0 cmds=23 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=195222 rx=220 ore=4 drop=0 cmds=23 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=196222 rx=220 ore=4 drop=0 cmds=23 damper=OPEN lock_s=0 lum=41
+[MPU6050] Температура: 29.28 °C
+LOAD pct=4%
+TICK t=197222 rx=220 ore=4 drop=0 cmds=23 damper=OPEN lock_s=0 lum=39
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+DAMPER CLOSED src=CAMERA t=197463
+TICK t=198223 rx=220 ore=4 drop=0 cmds=23 damper=CLOSED lock_s=299 lum=36
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=199222 rx=220 ore=4 drop=0 cmds=23 damper=CLOSED lock_s=298 lum=36
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=200222 rx=220 ore=4 drop=0 cmds=23 damper=CLOSED lock_s=297 lum=37
+[MPU6050] Температура: 29.18 °C
+LOAD pct=4%
+TICK t=201222 rx=220 ore=4 drop=0 cmds=23 damper=CLOSED lock_s=296 lum=37
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=202223 rx=220 ore=4 drop=0 cmds=23 damper=CLOSED lock_s=295 lum=37
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=203222 rx=220 ore=4 drop=0 cmds=23 damper=CLOSED lock_s=294 lum=36
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=204222 rx=220 ore=4 drop=0 cmds=23 damper=CLOSED lock_s=293 lum=36
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=205222 rx=220 ore=4 drop=0 cmds=23 damper=CLOSED lock_s=292 lum=36
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+CMD [CSWITCH 1000]
+CSWITCH n=1000 min_cyc=1295 avg_cyc=1304 max_cyc=1709 min_ns=15416 avg_ns=15523 max_ns=20345
+OK
+TICK t=206223 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=291 lum=36
+[MPU6050] Температура: 29.23 °C
+LOAD pct=11%
+TICK t=207222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=290 lum=36
+[MPU6050] Температура: 29.14 °C
+LOAD pct=8%
+TICK t=208222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=289 lum=36
+[MPU6050] Температура: 29.23 °C
+LOAD pct=4%
+TICK t=209222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=288 lum=36
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
+TICK t=210222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=287 lum=36
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=211222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=286 lum=36
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=212222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=285 lum=36
+[MPU6050] Температура: 29.28 °C
+LOAD pct=4%
+TICK t=213222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=284 lum=36
+[MPU6050] Температура: 29.18 °C
+LOAD pct=8%
+TICK t=214222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=283 lum=36
+[MPU6050] Температура: 29.28 °C
+LOAD pct=8%
+TICK t=215222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=282 lum=35
+[MPU6050] Температура: 29.14 °C
+LOAD pct=4%
+TICK t=216222 rx=234 ore=4 drop=0 cmds=24 damper=CLOSED lock_s=281 lum=36
+[MPU6050] Температура: 29.23 °C
+LOAD pct=8%
