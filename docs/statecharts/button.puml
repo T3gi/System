@@ -1,0 +1,19 @@
+@startuml button
+' Button (пр. 9) - firmware/App/Src/button.c
+!include style.iuml
+
+[*] --> ready
+
+state ready {
+  ready : CAPTURE_DONE / запізніла відповідь - ігнорується
+  [*] --> idle
+  state busy {
+    busy : entry / таймер 60 с
+    busy : exit / зупинити таймер
+    busy : BUTTON / ігнорується, btn_ignored++
+  }
+  idle --> busy : BUTTON / CAPTURE_REQ -> Camera
+  busy --> idle : CAPTURE_DONE
+  busy --> idle : OP_TIMEOUT / "ERR frame timeout",\nCANCEL -> Camera
+}
+@enduml

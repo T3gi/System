@@ -1,0 +1,42 @@
+@startuml interaction
+' AO і події між ними. Суцільна стрілка - подія конкретному AO, пунктир - публікація
+!include style.iuml
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 70
+
+rectangle "переривання B1" as ISRB
+rectangle "переривання VSYNC" as ISRV
+rectangle "переривання UART" as ISRU
+
+rectangle "Button\nпр. 9" as BTN
+rectangle "Camera\nпр. 1\nвласник камери" as CAM
+rectangle "Console\nпр. 3\nвласник UART" as CON
+
+rectangle "Bus\nпр. 8\nвласник I2C" as BUS
+rectangle "Sensor\nпр. 7" as SEN
+rectangle "Controller\nпр. 5" as CTL
+rectangle "Monitor\nпр. 4" as MON
+rectangle "Logger\nпр. 2\nвласник flash" as LOG
+rectangle "Hog\nпр. 6\n(тести)" as HOG
+
+ISRB --> BTN : BUTTON
+ISRV --> CAM : VSYNC
+ISRU --> CON : CMD,\nTX_DONE
+
+BTN -right-> CAM : CAPTURE_REQ
+CAM -left-> BTN : CAPTURE_DONE
+CAM -right-> CON : STRIP
+CON -left-> CAM : STRIP_SENT
+
+CAM --> BUS : BUS_REQ
+BUS <-right-> SEN : BUS_REQ /\nBUS_DONE
+
+SEN ..> CTL : TEMP
+CAM ..> CTL : LUMA
+SEN ..> MON : TEMP
+CTL --> LOG : LOG
+LOG --> CTL : LOG_DONE
+CON --> MON : CMD
+MON --> HOG : HOG_START
+@enduml

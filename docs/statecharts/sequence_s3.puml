@@ -1,0 +1,42 @@
+@startuml sequence_s3
+' S3: передача кадру по B1, посеред неї вибірка Sensor і друге натискання B1
+!include style.iuml
+hide footbox
+
+participant "переривання" as ISR
+participant "Button (9)" as BTN
+participant "Bus (8)" as BUS
+participant "Sensor (7)" as SEN
+participant "Controller (5)" as CTL
+participant "Monitor (4)" as MON
+participant "Console (3)" as CON
+participant "Camera (1)" as CAM
+
+== натискання B1 ==
+ISR -> BTN : BUTTON
+BTN -> CAM : CAPTURE_REQ
+
+== смуга кадру ==
+ISR -> CAM : VSYNC
+CAM -> CAM : читання смуги\n(переривання вимкнені)
+CAM -> CON : STRIP
+loop рядок за рядком
+  ISR -> CON : TX_DONE
+end
+
+== вибірка раз на секунду (Camera і Console витіснені) ==
+ISR -> SEN : SENSOR_TICK
+SEN -> BUS : BUS_REQ
+BUS -> SEN : BUS_DONE (~0,5 мс)
+SEN -> CTL : TEMP
+SEN -> MON : TEMP
+MON -> CON : TEXT "TICK ..."
+
+== друге натискання B1 ==
+ISR -> BTN : BUTTON
+BTN -> BTN : busy: ігнорується
+
+== кінець кадру ==
+CON -> CAM : STRIP_SENT (остання смуга)
+CAM -> BTN : CAPTURE_DONE
+@enduml

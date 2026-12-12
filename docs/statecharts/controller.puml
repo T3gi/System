@@ -1,0 +1,24 @@
+@startuml controller
+' Controller (пр. 5) - firmware/App/Src/controller.c
+!include style.iuml
+
+[*] --> operating
+
+state operating {
+  operating : TEMP / запам'ятати температуру
+  operating : BLINK / перемкнути LED
+  operating : LOG_DONE [помилка] / "ERR journal write"
+  [*] --> automatic
+  state automatic {
+    automatic : TEMP [> 26 °C або < 24 °C] / заслінка, DAMPER, LOG -> Logger
+  }
+  state locked {
+    locked : entry / таймер 5 хв
+    locked : exit / зупинити таймер
+    locked : TEMP / лише запам'ятати
+  }
+  automatic --> locked : LUMA [жест] / перемкнути заслінку
+  locked --> locked : LUMA [жест] / перемкнути ще раз,\nтаймер 5 хв заново
+  locked --> automatic : LOCK_TIMEOUT
+}
+@enduml

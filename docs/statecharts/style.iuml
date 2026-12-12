@@ -1,0 +1,26 @@
+' common look for all diagrams: plain black and white
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontSize 13
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam state {
+  BackgroundColor white
+  BorderColor black
+  BorderThickness 1
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+  RoundCorner 0
+}
+skinparam note {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam sequence {
+  ParticipantBackgroundColor white
+  ParticipantBorderColor black
+  LifeLineBorderColor black
+}

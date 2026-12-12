@@ -1,0 +1,50 @@
+@startuml camera
+' Camera (пр. 1) - firmware/App/Src/camera.c, власник камери і буфера кадру
+!include style.iuml
+
+[*] --> sampling : [камера є]
+[*] --> absent : [камери немає]
+
+state active {
+  active : CMD / відкласти
+  active : CAPTURE_REQ / "ERR camera busy"
+  active : VSYNC, CANCEL / ігнорується
+
+  state absent
+
+  state sampling {
+    sampling : entry / взяти відкладену команду
+    [*] --> pause
+    state pause {
+      pause : entry / таймер 500 мс
+    }
+    state waitSync {
+      waitSync : entry / увімкнути VSYNC, таймаут 2 с
+      waitSync : exit / вимкнути VSYNC
+    }
+    pause --> waitSync : SAMPLE_TMO
+    waitSync --> pause : VSYNC / 8 рядків, LUMA
+    waitSync --> pause : SYNC_TMO / LUMA(fail)
+  }
+
+  state streaming {
+    state stripSync {
+      stripSync : entry / увімкнути VSYNC, таймаут 2 с
+      stripSync : exit / вимкнути VSYNC
+    }
+    state stripSend
+    stripSync --> stripSend : VSYNC / прочитати смугу,\nSTRIP -> Console
+    stripSend --> stripSync : STRIP_SENT [є ще смуги]
+  }
+
+  state "configuring / loading" as cfg
+}
+
+sampling --> stripSync : CAPTURE_REQ
+absent --> stripSync : CAPTURE_REQ
+stripSend --> sampling : STRIP_SENT [остання] /\nCAPTURE_DONE(ok)
+stripSync --> sampling : SYNC_TMO / "ERR strip -1",\nCAPTURE_DONE(fail)
+streaming --> sampling : CANCEL
+sampling --> cfg : CMD MODE, BUSLOAD
+cfg --> sampling : BUS_DONE / готово
+@enduml
