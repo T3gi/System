@@ -1,0 +1,28 @@
+@startuml sensor
+' Sensor (пр. 7) - firmware/App/Src/sensor.c
+!include style.iuml
+
+[*] --> operating : / таймер 1 с
+
+state operating {
+  operating : entry / лічильник помилок = 0
+  [*] --> idle
+  state waiting {
+    waiting : SENSOR_TICK / ігнорується, sensor_busy++
+  }
+  idle --> waiting : SENSOR_TICK / BUS_REQ -> Bus
+  waiting --> idle : BUS_DONE [ok] / TEMP
+  waiting --> idle : BUS_DONE [помилка, < 3 поспіль] / TEMP(fail)
+}
+
+state fault {
+  fault : entry / "SENSOR fault", таймер 100 мс
+  fault : exit / "SENSOR recovered"
+  fault : SENSOR_TICK / TEMP(fail)
+  fault : SENSOR_RETRY / BUS_REQ -> Bus
+  fault : BUS_DONE [помилка] / чекати наступної спроби
+}
+
+waiting --> fault : BUS_DONE [3 помилки поспіль]
+fault --> operating : BUS_DONE [ok] / TEMP
+@enduml

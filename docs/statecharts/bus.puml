@@ -1,0 +1,21 @@
+@startuml bus
+' Bus (пр. 8) - firmware/App/Src/bus.c, власник I2C1
+!include style.iuml
+
+[*] --> serving
+
+state serving {
+  serving : BUS_REQ / одна передача I2C, BUS_DONE клієнту
+  serving : CMD / діагностика SCCB, BUSFAIL
+}
+
+state fault {
+  fault : entry / "BUS fault", перезапуск I2C, таймер 100 мс
+  fault : exit / лічильник помилок = 0
+  fault : BUS_REQ / одразу BUS_DONE(помилка)
+  fault : CMD / "ERR bus fault"
+}
+
+serving --> fault : BUS_REQ [3 помилки поспіль]
+fault --> serving : BUS_RECOVER / "BUS recovered"
+@enduml

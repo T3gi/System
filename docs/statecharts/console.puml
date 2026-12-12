@@ -1,0 +1,22 @@
+@startuml console
+' Console (пр. 3) - firmware/App/Src/console.c, власник USART2
+!include style.iuml
+
+[*] --> active
+
+state active {
+  active : CMD / відповісти (PING, HELP) або переслати власнику
+  [*] --> idle
+  state idle {
+    idle : entry / взяти одну відкладену подію
+  }
+  state sending {
+    sending : TEXT, STRIP, STRIP_NEXT / відкласти
+  }
+  idle --> sending : TEXT / почати передачу рядка
+  idle --> sending : STRIP / заголовок смуги
+  idle --> sending : STRIP_NEXT [є рядки] / наступний рядок
+  idle --> idle : STRIP_NEXT [смуга передана] / STRIP_SENT -> власник
+  sending --> idle : TX_DONE
+}
+@enduml

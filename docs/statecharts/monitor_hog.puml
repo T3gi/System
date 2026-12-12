@@ -1,0 +1,24 @@
+@startuml monitor_hog
+' Monitor (пр. 4) - monitor.c; Hog (пр. 6, лише для вимірювань) - hog.c
+!include style.iuml
+
+state "Monitor" as M {
+  [*] --> running : / таймер 1 с
+  state running {
+    running : MONITOR_TICK / рядки TICK і LOAD
+    running : TEMP, LUMA, DAMPER / запам'ятати для TICK
+    running : CMD / вимірювальні команди (TASKS, QSTAT ...)
+    running : MONITOR_CONT / HOG_START -> Hog (INVERT)
+  }
+}
+
+state "Hog" as H {
+  [*] --> hidle
+  state "idle" as hidle
+  state "busy" as hbusy
+  hidle : CSW_PING / замір CSWITCH
+  hidle --> hbusy : HOG_START(n мс)
+  hbusy --> hbusy : HOG_CHUNK [залишилось] / 1 мс роботи
+  hbusy --> hidle : HOG_CHUNK [останній] / "STARVE done"
+}
+@enduml

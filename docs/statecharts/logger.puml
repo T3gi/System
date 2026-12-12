@@ -1,0 +1,35 @@
+@startuml logger
+' Logger (пр. 2) - firmware/App/Src/logger.c, власник SPI2 + W25Q64
+!include style.iuml
+
+[*] --> idle
+
+state idle {
+  idle : entry / взяти одну відкладену подію
+  idle : CMD / діагностика flash
+}
+
+state busy {
+  busy : entry / перевіряти flash кожну 1 мс
+  busy : exit / зупинити перевірку
+  busy : LOG, CMD / відкласти
+  state erasing {
+    erasing : entry / таймаут 1 с
+  }
+  state programming {
+    programming : entry / таймаут 50 мс
+  }
+  erasing --> programming : FLASH_POLL [стерто] / почати запис
+}
+
+state streaming {
+  streaming : LOG, CMD / відкласти
+}
+
+idle --> erasing : LOG [потрібне стирання] / почати стирання
+idle --> programming : LOG [без стирання] /\nпочати запис
+programming -up-> idle : FLASH_POLL [записано] /\nLOG_DONE(ok)
+busy --> idle : FLASH_TIMEOUT / LOG_DONE(помилка)
+idle --> streaming : CMD FLASHREAD
+streaming --> idle : STRIP_SENT [усе передано]
+@enduml
